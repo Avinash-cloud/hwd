@@ -4,12 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\BulkOrderInquiry;
 use App\Models\Product;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 class BulkOrderInquiryController extends Controller
 {
+    public function __construct(
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaAttributionService $metaAttribution,
+        protected MetaConfigService $metaConfig
+    ) {}
+
     /**
      * Store a new bulk order inquiry.
      */
@@ -29,6 +39,10 @@ class BulkOrderInquiryController extends Controller
         ]);
 
         $product = Product::find($validated['product_id']);
+        $attributionFields = Arr::only(
+            $this->metaAttribution->getDbAttributionFields($request, $request->user()),
+            ['meta_fbp', 'meta_fbc', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_page']
+        );
 
         $inquiry = BulkOrderInquiry::create([
             'product_id' => $product?->id,
@@ -45,13 +59,17 @@ class BulkOrderInquiryController extends Controller
             'status' => 'pending',
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
+            ...$attributionFields,
         ]);
+
+        $metaEvent = $this->metaDispatcher->trackBulkInquiry($inquiry, $request);
 
         if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
             return response()->json([
                 'success' => true,
                 'message' => 'Thank you for your bulk inquiry! Our team will contact you shortly on WhatsApp / Phone with customized wholesale pricing.',
                 'inquiry_id' => $inquiry->id,
+                'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
             ], 201);
         }
 

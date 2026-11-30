@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\MembershipSubscription;
 use App\Models\Order;
 use App\Models\SubscriptionLog;
+use App\Services\Meta\MetaEventDispatcher;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Illuminate\Console\Command;
@@ -23,7 +24,8 @@ class ProcessSubscriptionRenewals extends Command
 
     public function __construct(
         protected RazorpayService $razorpayService,
-        protected SubscriptionOrderService $orderService
+        protected SubscriptionOrderService $orderService,
+        protected MetaEventDispatcher $metaDispatcher
     ) {
         parent::__construct();
     }
@@ -219,6 +221,7 @@ class ProcessSubscriptionRenewals extends Command
 
             if ($order) {
                 $this->orderService->bookShipmentAndNotify($order, $sub);
+                $this->metaDispatcher->trackRecurringSubscriptionOrder($order);
                 $this->info("Order #{$order->order_number} created and shipment booked for sub #{$sub->id}.");
                 $processed++;
             } else {

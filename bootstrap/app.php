@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CaptureMetaAttribution;
 use App\Http\Middleware\CheckAdminPermission;
 use App\Http\Middleware\EnsureUserHasMembership;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -19,8 +20,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->encryptCookies(except: [
+            '_fbp',
+            '_fbc',
+            'hb_cookie_consent',
+        ]);
+
         $middleware->validateCsrfTokens(except: [
             'webhooks/*',
+        ]);
+
+        $middleware->web(append: [
+            CaptureMetaAttribution::class,
         ]);
 
         $middleware->alias([

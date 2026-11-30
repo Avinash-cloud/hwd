@@ -6,6 +6,9 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SiteSetting;
 use App\Services\CartService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +17,10 @@ use Illuminate\View\View;
 class CartController extends Controller
 {
     public function __construct(
-        protected CartService $cartService
+        protected CartService $cartService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaProductCatalogHelper $catalogHelper,
+        protected MetaConfigService $metaConfig
     ) {}
 
     /**
@@ -25,6 +31,16 @@ class CartController extends Controller
         $user = $request->user();
         $cartDetails = $this->cartService->getDetails($user);
         $membershipFee = SiteSetting::get('membership_fee', '500');
+
+        if (! empty($cartDetails['items'])) {
+            $this->metaDispatcher->dispatchDual(
+                eventName: 'ViewCart',
+                customData: $this->catalogHelper->buildCartData($cartDetails),
+                request: $request,
+                user: $user,
+                isCustom: true
+            );
+        }
 
         return view('cart.index', compact('cartDetails', 'user', 'membershipFee'));
     }
@@ -109,6 +125,7 @@ class CartController extends Controller
         }
 
         $variantName = null;
+        $selectedVariant = null;
         if ($variantId) {
             $variant = ProductVariant::where('product_id', $productId)->find($variantId);
             if (! $variant || ! $variant->is_active || $variant->stock <= 0) {
@@ -119,6 +136,7 @@ class CartController extends Controller
                 return back()->with('error', 'The selected size is currently out of stock.');
             }
             $variantName = $variant->name;
+            $selectedVariant = $variant;
         } elseif (! $product->isInStock()) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'This sacred product is currently out of stock.'], 422);
@@ -131,11 +149,48 @@ class CartController extends Controller
 
         $productLabel = $variantName ? "{$product->name} ({$variantName})" : $product->name;
 
-        if ($request->expectsJson() || $request->ajax()) {
+        $baseUnitPrice = $selectedVariant ? (float) $selectedVariant->price : (float) $product->price;
+        $memberPrice = $selectedVariant ? $selectedVariant->member_price : $product->member_price;
+        $isActiveMember = (bool) ($user && ($user->hasActiveMembership() || $user->is_admin));
+        $effectiveUnitPrice = ($isActiveMember && $memberPrice !== null && (float) $memberPrice > 0 && (float) $memberPrice < $baseUnitPrice)
+            ? (float) $memberPrice
+            : $baseUnitPrice;
+        $contentId = $this->catalogHelper->productContentId($product, $selectedVariant);
+
+        $addToCartData = [
+            'content_type' => 'product',
+            'content_ids' => [$contentId],
+            'content_name' => $productLabel,
+            'content_category' => $product->category?->name ?? 'Sacred Items',
+            'contents' => [
+                [
+                    'id' => $contentId,
+                    'quantity' => $quantity,
+                    'item_price' => round($effectiveUnitPrice, 2),
+                ],
+            ],
+            'num_items' => $quantity,
+            'value' => round($effectiveUnitPrice * $quantity, 2),
+            'currency' => MetaProductCatalogHelper::CURRENCY,
+        ];
+
+        $isAjax = $request->expectsJson() || $request->ajax();
+        $metaEvent = $this->metaDispatcher->dispatchDual(
+            eventName: 'AddToCart',
+            customData: $addToCartData,
+            request: $request,
+            user: $user,
+            trackable: $product,
+            flashToBrowser: ! $isAjax,
+            skipBrowser: $isAjax
+        );
+
+        if ($isAjax) {
             return response()->json([
                 'success' => true,
                 'message' => "{$productLabel} added to your cart.",
                 'cart' => $this->cartService->getDetails($user),
+                'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
             ]);
         }
 
@@ -202,12 +257,29 @@ class CartController extends Controller
         ]);
 
         $result = $this->cartService->applyCoupon($request->input('coupon_code'), $request->user());
+        $cartDetails = $this->cartService->getDetails($request->user());
+        $isAjax = $request->expectsJson() || $request->ajax();
+        $metaEvent = null;
 
-        if ($request->expectsJson() || $request->ajax()) {
+        if ($result['success']) {
+            $couponData = $this->catalogHelper->buildCartData($cartDetails);
+            $metaEvent = $this->metaDispatcher->dispatchDual(
+                eventName: 'ApplyCoupon',
+                customData: $couponData,
+                request: $request,
+                user: $request->user(),
+                flashToBrowser: ! $isAjax,
+                isCustom: true,
+                skipBrowser: $isAjax
+            );
+        }
+
+        if ($isAjax) {
             return response()->json([
                 'success' => $result['success'],
                 'message' => $result['message'],
-                'cart' => $this->cartService->getDetails($request->user()),
+                'cart' => $cartDetails,
+                'meta_event' => ($result['success'] && $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request)) ? $metaEvent : null,
             ], $result['success'] ? 200 : 422);
         }
 

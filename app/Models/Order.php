@@ -53,6 +53,17 @@ class Order extends Model
         'delivered_at',
         'cancelled_at',
         'cancellation_reason',
+        'meta_fbp',
+        'meta_fbc',
+        'meta_client_ip',
+        'meta_user_agent',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'landing_page',
+        'meta_purchase_event_id',
     ];
 
     protected function casts(): array

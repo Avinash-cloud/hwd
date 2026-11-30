@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Batch;
 use App\Models\Order;
 use App\Services\InventoryService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
 use App\Services\NimbusPostService;
 use App\Services\OrderMailService;
 use App\Services\QrCodeService;
@@ -19,7 +21,9 @@ class OrderController extends Controller
         protected QrCodeService $qrCodeService,
         protected InventoryService $inventoryService,
         protected NimbusPostService $nimbusPostService,
-        protected OrderMailService $orderMailService
+        protected OrderMailService $orderMailService,
+        protected MetaConfigService $metaConfig,
+        protected MetaEventDispatcher $metaDispatcher
     ) {}
 
     public function index(Request $request): View
@@ -125,6 +129,16 @@ class OrderController extends Controller
             $this->orderMailService->sendOrderDispatched($order);
         } elseif ($newStatus === 'delivered' && $previousStatus !== 'delivered') {
             $this->orderMailService->sendOrderDelivered($order);
+
+            if ($order->payment_method === 'cod' && $this->metaConfig->getCodPurchaseTrigger() === 'on_delivered' && empty($order->meta_purchase_event_id)) {
+                $this->metaDispatcher->trackOrderPurchase(
+                    order: $order->fresh(),
+                    request: $request,
+                    flashToBrowser: false,
+                    forceServerOnly: true,
+                    actionSource: 'other'
+                );
+            }
         } elseif ($newStatus === 'cancelled' && $previousStatus !== 'cancelled') {
             $this->orderMailService->sendOrderCancelled($order, $validated['cancellation_reason'] ?? null);
         }

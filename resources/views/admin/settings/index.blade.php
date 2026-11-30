@@ -7,6 +7,17 @@
             <p class="text-xs text-slate-500 mt-0.5">Manage devotee membership contribution terms, default shipping charges, and automated benefit rules.</p>
         </div>
 
+        @if ($errors->any())
+            <div class="mb-5 rounded-lg bg-red-50 border border-red-200 p-3.5 text-xs text-red-800 space-y-1">
+                <div class="font-semibold">Please correct the following errors:</div>
+                <ul class="list-disc pl-4 space-y-0.5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-6 text-xs text-slate-700">
             @csrf
 
@@ -125,11 +136,210 @@
                 </div>
             </div>
 
+            <!-- Meta Pixel & Conversions API Section -->
+            <div class="space-y-4 pt-4 border-t border-slate-100">
+                <input type="hidden" name="meta_settings_present" value="1" />
+
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-900">Meta Pixel &amp; Conversions API (Ads Tracking)</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Configure dual browser Pixel + server-to-server CAPI attribution with shared event deduplication.</p>
+                    </div>
+                    <a href="{{ route('admin.meta-tracking.index') }}" class="text-[11px] font-medium text-amber-700 hover:text-amber-800">
+                        View CAPI Delivery Monitor &rarr;
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="flex items-start gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-lg">
+                        <input type="checkbox"
+                               name="meta_pixel_enabled"
+                               id="meta_pixel_enabled"
+                               value="1"
+                               {{ old('meta_pixel_enabled', $settings['meta_pixel_enabled']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <label for="meta_pixel_enabled" class="cursor-pointer">
+                            <span class="font-semibold text-slate-800 block">Enable Meta Pixel Tracking</span>
+                            <span class="text-[11px] text-slate-500">Activates browser Pixel and attribution capture across the storefront.</span>
+                        </label>
+                    </div>
+
+                    <div class="flex items-start gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-lg">
+                        <input type="checkbox"
+                               name="meta_capi_enabled"
+                               id="meta_capi_enabled"
+                               value="1"
+                               {{ old('meta_capi_enabled', $settings['meta_capi_enabled']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <label for="meta_capi_enabled" class="cursor-pointer">
+                            <span class="font-semibold text-slate-800 block">Enable Server-to-Server CAPI</span>
+                            <span class="text-[11px] text-slate-500">Queues Conversions API events to Meta Graph API for lossless attribution.</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="meta_pixel_id" class="block font-medium text-slate-700 mb-1">Meta Pixel ID</label>
+                        <input type="text"
+                               id="meta_pixel_id"
+                               name="meta_pixel_id"
+                               value="{{ old('meta_pixel_id', $settings['meta_pixel_id']) }}"
+                               placeholder="e.g. 123456789012345"
+                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:border-amber-600 focus:ring-1 focus:ring-amber-600" />
+                        <span class="text-[11px] text-slate-500 mt-1 block">Digits only. Leave blank to fall back to META_PIXEL_ID in .env.</span>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label for="meta_capi_access_token" class="block font-medium text-slate-700">Meta CAPI Access Token</label>
+                            @if($settings['meta_has_db_token'])
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200">Encrypted in DB</span>
+                            @elseif($settings['meta_has_token'])
+                                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold border border-blue-200">Configured via .env</span>
+                            @else
+                                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">Not set</span>
+                            @endif
+                        </div>
+                        <input type="password"
+                               id="meta_capi_access_token"
+                               name="meta_capi_access_token"
+                               autocomplete="new-password"
+                               placeholder="{{ $settings['meta_has_token'] ? '•••••••••••••••••••• (leave blank to keep existing)' : 'Paste Meta System User Access Token' }}"
+                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:border-amber-600 focus:ring-1 focus:ring-amber-600" />
+                        @if($settings['meta_has_db_token'])
+                            <label class="inline-flex items-center gap-1.5 mt-1.5 text-[11px] text-rose-700 cursor-pointer">
+                                <input type="checkbox" name="clear_meta_capi_access_token" value="1" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500" />
+                                <span>Clear stored DB access token (reverts to .env if set)</span>
+                            </label>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="meta_test_event_code" class="block font-medium text-slate-700 mb-1">Events Manager Test Event Code</label>
+                        <input type="text"
+                               id="meta_test_event_code"
+                               name="meta_test_event_code"
+                               value="{{ old('meta_test_event_code', $settings['meta_test_event_code']) }}"
+                               placeholder="e.g. TEST12345 (clear for production)"
+                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:border-amber-600 focus:ring-1 focus:ring-amber-600" />
+                    </div>
+
+                    <div>
+                        <label for="meta_graph_api_version" class="block font-medium text-slate-700 mb-1">Graph API Version</label>
+                        <input type="text"
+                               id="meta_graph_api_version"
+                               name="meta_graph_api_version"
+                               value="{{ old('meta_graph_api_version', $settings['meta_graph_api_version']) }}"
+                               placeholder="v22.0"
+                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:border-amber-600 focus:ring-1 focus:ring-amber-600" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="meta_cod_purchase_trigger" class="block font-medium text-slate-700 mb-1">COD Purchase Trigger Timing</label>
+                        <select id="meta_cod_purchase_trigger"
+                                name="meta_cod_purchase_trigger"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:border-amber-600 focus:ring-1 focus:ring-amber-600">
+                            <option value="on_order_placed" {{ old('meta_cod_purchase_trigger', $settings['meta_cod_purchase_trigger']) === 'on_order_placed' ? 'selected' : '' }}>When Order Is Placed (Default)</option>
+                            <option value="on_delivered" {{ old('meta_cod_purchase_trigger', $settings['meta_cod_purchase_trigger']) === 'on_delivered' ? 'selected' : '' }}>Only When COD Order Is Delivered</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="meta_recurring_event_mode" class="block font-medium text-slate-700 mb-1">Recurring Subscription Renewal Event</label>
+                        <select id="meta_recurring_event_mode"
+                                name="meta_recurring_event_mode"
+                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:border-amber-600 focus:ring-1 focus:ring-amber-600">
+                            <option value="purchase" {{ old('meta_recurring_event_mode', $settings['meta_recurring_event_mode']) === 'purchase' ? 'selected' : '' }}>Standard Purchase Event (Default)</option>
+                            <option value="custom" {{ old('meta_recurring_event_mode', $settings['meta_recurring_event_mode']) === 'custom' ? 'selected' : '' }}>Custom SubscriptionRenewal Event</option>
+                            <option value="disabled" {{ old('meta_recurring_event_mode', $settings['meta_recurring_event_mode']) === 'disabled' ? 'selected' : '' }}>Disabled (Do Not Track Renewals)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+                        <input type="checkbox"
+                               name="meta_exclude_admins"
+                               value="1"
+                               {{ old('meta_exclude_admins', $settings['meta_exclude_admins']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <span>
+                            <span class="font-medium text-slate-800 block">Exclude Logged-in Admins</span>
+                            <span class="text-[11px] text-slate-500">Prevents internal admin QA from polluting ad attribution.</span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+                        <input type="checkbox"
+                               name="meta_capi_pageview_enabled"
+                               value="1"
+                               {{ old('meta_capi_pageview_enabled', $settings['meta_capi_pageview_enabled']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <span>
+                            <span class="font-medium text-slate-800 block">Mirror PageView via CAPI</span>
+                            <span class="text-[11px] text-slate-500">Higher queue volume; usually keep off unless needed.</span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+                        <input type="checkbox"
+                               name="meta_consent_banner_enabled"
+                               value="1"
+                               {{ old('meta_consent_banner_enabled', $settings['meta_consent_banner_enabled']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <span>
+                            <span class="font-medium text-slate-800 block">Enable Cookie Consent Banner</span>
+                            <span class="text-[11px] text-slate-500">Holds browser Pixel consent until visitor accepts cookies.</span>
+                        </span>
+                    </label>
+
+                    <label class="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer">
+                        <input type="checkbox"
+                               name="meta_debug_logging"
+                               value="1"
+                               {{ old('meta_debug_logging', $settings['meta_debug_logging']) === '1' ? 'checked' : '' }}
+                               class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500" />
+                        <span>
+                            <span class="font-medium text-slate-800 block">Verbose CAPI Debug Logging</span>
+                            <span class="text-[11px] text-slate-500">Logs successful dispatches to <code class="font-mono">meta-pixel.log</code>.</span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-[11px] text-amber-900">
+                        <span class="font-semibold">Meta Commerce Catalog Feed URL:</span>
+                        <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 ml-1">{{ route('feeds.meta-catalog') }}</code>
+                    </div>
+                    <a href="{{ route('feeds.meta-catalog') }}" target="_blank" class="text-[11px] font-semibold text-amber-800 hover:text-amber-900 underline">
+                        Open XML Feed &nearr;
+                    </a>
+                </div>
+            </div>
+
             <div class="pt-5 border-t border-slate-100 flex justify-end">
                 <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-medium rounded-lg text-xs shadow-xs transition">
                     Save Settings
                 </button>
             </div>
         </form>
+
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="text-slate-600">
+                <span class="font-semibold text-slate-800">Test Server-to-Server CAPI Connection:</span>
+                <span class="block text-[11px] text-slate-500">Sends a diagnostic <code class="font-mono">PageView</code> ping to Meta Graph API using your active Pixel ID and Token (and Test Event Code if set).</span>
+            </div>
+            <form method="POST" action="{{ route('admin.settings.metaTest') }}">
+                @csrf
+                <button type="submit" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg text-xs transition cursor-pointer">
+                    Send CAPI Test Event
+                </button>
+            </form>
+        </div>
     </div>
 </x-admin-layout>

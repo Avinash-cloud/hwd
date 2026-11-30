@@ -445,6 +445,9 @@
                         return res.json();
                     })
                     .then(data => {
+                        if (data.meta_event && window.HaridwarMeta) {
+                            window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                        }
                         if (data.is_mock) {
                             document.getElementById('razorpay_payment_id').value = 'pay_mock_' + Math.random().toString(36).substring(2, 12);
                             document.getElementById('razorpay_order_id').value = data.order_id;

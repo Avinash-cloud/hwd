@@ -85,6 +85,9 @@
                     })
                     .then(res => { if (!res.ok) throw new Error('Order creation failed'); return res.json(); })
                     .then(data => {
+                        if (data.meta_event && window.HaridwarMeta) {
+                            window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                        }
                         if (data.is_mock || typeof Razorpay === 'undefined') {
                             this.pujaPaymentId = 'pay_PUJA_' + Math.random().toString(36).substring(2, 10).toUpperCase();
                             this.pujaOrderId = data.order_id || 'order_mock';

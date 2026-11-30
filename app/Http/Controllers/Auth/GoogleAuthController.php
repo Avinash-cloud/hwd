@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +15,11 @@ use Laravel\Socialite\Facades\Socialite;
 
 class GoogleAuthController extends Controller
 {
+    public function __construct(
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaAttributionService $metaAttribution
+    ) {}
+
     /**
      * Redirect devotee to Google OAuth page.
      */
@@ -45,6 +52,7 @@ class GoogleAuthController extends Controller
 
         // 1. Check if user already exists with this google_id or email
         $user = User::where('google_id', $googleId)->orWhere('email', $email)->first();
+        $isNewUser = false;
 
         if ($user) {
             // STRICT SECURITY ENFORCEMENT: Admin accounts cannot be accessed via customer Google Sign-In
@@ -73,11 +81,17 @@ class GoogleAuthController extends Controller
                 'password' => Hash::make(Str::random(24)),
                 'is_admin' => false,
                 'is_active' => true,
+                ...$this->metaAttribution->getDbAttributionFields($request),
             ]);
+            $isNewUser = true;
         }
 
         Auth::login($user, remember: true);
         $request->session()->regenerate();
+
+        if ($isNewUser) {
+            $this->metaDispatcher->trackRegistration($user, 'google', $request, flashToBrowser: true);
+        }
 
         return redirect()->intended(route('dashboard'))->with(
             'success',

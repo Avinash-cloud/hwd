@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Batch;
 use App\Models\Order;
+use App\Services\Meta\MetaEventDispatcher;
 use App\Services\QrCodeService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -11,7 +12,8 @@ use Illuminate\View\View;
 class TraceabilityController extends Controller
 {
     public function __construct(
-        protected QrCodeService $qrCodeService
+        protected QrCodeService $qrCodeService,
+        protected MetaEventDispatcher $metaDispatcher
     ) {}
 
     /**
@@ -39,6 +41,18 @@ class TraceabilityController extends Controller
 
         $verificationUrl = url('/verify/'.$token);
         $qrSvg = $this->qrCodeService->renderSvg($verificationUrl);
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'BatchVerification',
+            customData: [
+                'batch_number' => $batch?->batch_number,
+                'order_number' => $order?->order_number,
+            ],
+            request: $request,
+            user: $request->user(),
+            trackable: $order ?? $batch,
+            isCustom: true
+        );
 
         return view('traceability.verify', compact('order', 'batch', 'token', 'qrSvg', 'verificationUrl'));
     }

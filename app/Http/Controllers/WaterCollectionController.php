@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\SiteSetting;
 use App\Models\WaterCollectionLead;
 use App\Models\WaterCollectionPackage;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use App\Services\RazorpayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,12 +18,18 @@ use Illuminate\View\View;
 
 class WaterCollectionController extends Controller
 {
-    public function __construct(protected RazorpayService $razorpayService) {}
+    public function __construct(
+        protected RazorpayService $razorpayService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaProductCatalogHelper $catalogHelper,
+        protected MetaAttributionService $metaAttribution,
+        protected MetaConfigService $metaConfig
+    ) {}
 
     /**
      * Display the Kumbh Water Collection lead generation landing page.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         if (WaterCollectionPackage::hasTable()) {
             WaterCollectionPackage::seedDefaultPackagesIfEmpty();
@@ -31,6 +41,19 @@ class WaterCollectionController extends Controller
         $supportPhone = SiteSetting::get('support_phone', '+91 7042482555');
         $supportEmail = SiteSetting::get('support_email', 'sales@haridwarbliss.com');
         $razorpayKeyId = $this->razorpayService->getKeyId();
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'ViewContent',
+            customData: [
+                'content_type' => 'product_group',
+                'content_ids' => $packages->map(fn (WaterCollectionPackage $p): string => $this->catalogHelper->waterPackageContentId($p->id))->values()->all(),
+                'content_name' => 'Haridwar Kumbh Water Collection Service',
+                'content_category' => 'Kumbh Water Collection',
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $request->user()
+        );
 
         return view('pages.water-collection', compact('packages', 'supportPhone', 'supportEmail', 'razorpayKeyId'));
     }
@@ -61,6 +84,34 @@ class WaterCollectionController extends Controller
             'devotee_mobile' => $validated['mobile'] ?? '',
         ]);
 
+        $contentId = $this->catalogHelper->waterPackageContentId($package->id);
+        $metaEvent = $this->metaDispatcher->dispatchDual(
+            eventName: 'InitiateCheckout',
+            customData: [
+                'content_type' => 'product',
+                'content_ids' => [$contentId],
+                'content_name' => $package->name,
+                'contents' => [
+                    [
+                        'id' => $contentId,
+                        'quantity' => $quantity,
+                        'item_price' => round((float) $package->price, 2),
+                    ],
+                ],
+                'num_items' => $quantity,
+                'value' => round($totalAmount, 2),
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            rawUserData: [
+                'full_name' => $validated['name'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['mobile'] ?? null,
+            ],
+            request: $request,
+            user: $request->user(),
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -74,6 +125,7 @@ class WaterCollectionController extends Controller
                 'contact' => $validated['mobile'] ?? '',
             ],
             'is_mock' => $order['is_mock'] ?? false,
+            'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
         ]);
     }
 
@@ -132,6 +184,7 @@ class WaterCollectionController extends Controller
         }
 
         $leadNumber = WaterCollectionLead::generateLeadNumber();
+        $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $request->user());
 
         $lead = WaterCollectionLead::create([
             'lead_number' => $leadNumber,
@@ -160,9 +213,21 @@ class WaterCollectionController extends Controller
             'status' => 'pending',
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
+            ...$attributionFields,
         ]);
 
-        if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+        $isJsonRequest = $request->expectsJson() || $request->ajax() || $request->is('api/*');
+        $shouldTrackPurchase = $paymentStatus === 'paid'
+            || ($paymentMethod === 'cod' && $this->metaConfig->getCodPurchaseTrigger() === 'on_order_placed');
+
+        $this->metaDispatcher->trackWaterCollection(
+            lead: $lead,
+            trackPurchase: $shouldTrackPurchase,
+            request: $request,
+            flashToBrowser: ! $isJsonRequest
+        );
+
+        if ($isJsonRequest) {
             return response()->json([
                 'success' => true,
                 'message' => 'Haridwar Kumbh Ganga Jal collection request submitted successfully!',

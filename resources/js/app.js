@@ -1,9 +1,10 @@
 import Alpine from 'alpinejs';
+import HaridwarMeta from './meta-pixel';
 
 window.Alpine = Alpine;
 
 // Global helper functions for Alpine components
-window.productCard = function(productId) {
+window.productCard = function(productId, variantId = null) {
     return {
         adding: false,
         addToCart() {
@@ -18,7 +19,7 @@ window.productCard = function(productId) {
                     'X-CSRF-TOKEN': csrfToken,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: JSON.stringify({ product_id: productId, quantity: 1 })
+                body: JSON.stringify({ product_id: productId, variant_id: variantId, quantity: 1 })
             })
             .then(res => {
                 if (res.status === 401 || res.status === 403) {
@@ -31,6 +32,9 @@ window.productCard = function(productId) {
             .then(data => {
                 this.adding = false;
                 if (data && data.success) {
+                    if (data.meta_event) {
+                        HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     window.dispatchEvent(new CustomEvent('open-cart-drawer'));
                 }
@@ -48,9 +52,11 @@ window.navigationComponent = function() {
         searchQuery: '',
         searchResults: [],
         searchOpen: false,
+        lastTrackedQuery: '',
 
         performSearch() {
-            if (this.searchQuery.trim().length < 2) {
+            const trimmed = this.searchQuery.trim();
+            if (trimmed.length < 2) {
                 this.searchResults = [];
                 this.searchOpen = false;
                 return;
@@ -66,6 +72,16 @@ window.navigationComponent = function() {
             .then(data => {
                 this.searchResults = data || [];
                 this.searchOpen = this.searchResults.length > 0;
+
+                if (trimmed !== this.lastTrackedQuery) {
+                    this.lastTrackedQuery = trimmed;
+                    HaridwarMeta.trackDual('Search', {
+                        search_string: trimmed,
+                        content_ids: this.searchResults.slice(0, 10).map((item) => {
+                            return item.variant_id ? `HB-VAR-${item.variant_id}` : `HB-PROD-${item.id}`;
+                        }),
+                    }, 'srch');
+                }
             })
             .catch(() => {
                 this.searchResults = [];
@@ -233,6 +249,9 @@ window.pdpManager = function(productId, initialImage) {
             .then(data => {
                 this.adding = false;
                 if (data && data.success) {
+                    if (data.meta_event) {
+                        HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     if (redirectCheckout) {
                         window.location.href = '/checkout';

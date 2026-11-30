@@ -202,6 +202,9 @@ if (typeof window.productCard === 'undefined') {
                 .then(data => {
                     this.adding = false;
                     if (data && data.success) {
+                        if (data.meta_event && window.HaridwarMeta) {
+                            window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                        }
                         window.dispatchEvent(new CustomEvent('cart-updated'));
                         window.dispatchEvent(new CustomEvent('open-cart-drawer'));
                     }

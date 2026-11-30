@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +18,11 @@ use Illuminate\View\View;
 
 class RegisteredUserController extends Controller
 {
+    public function __construct(
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaAttributionService $metaAttribution
+    ) {}
+
     /**
      * Display the registration view.
      */
@@ -41,6 +48,7 @@ class RegisteredUserController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            ...$this->metaAttribution->getDbAttributionFields($request),
         ]);
 
         event(new Registered($user));
@@ -51,6 +59,8 @@ class RegisteredUserController extends Controller
             ->update(['user_id' => $user->id, 'guest_email' => null]);
 
         Auth::login($user);
+
+        $this->metaDispatcher->trackRegistration($user, 'email', $request, flashToBrowser: true);
 
         return redirect(route('dashboard', absolute: false));
     }

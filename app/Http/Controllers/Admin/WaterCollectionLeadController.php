@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WaterCollectionLead;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -11,6 +13,11 @@ use Illuminate\View\View;
 
 class WaterCollectionLeadController extends Controller
 {
+    public function __construct(
+        protected MetaConfigService $metaConfig,
+        protected MetaEventDispatcher $metaDispatcher
+    ) {}
+
     /**
      * Display a listing of Kumbh water collection leads.
      */
@@ -88,6 +95,18 @@ class WaterCollectionLeadController extends Controller
         ]);
 
         $lead->update($validated);
+
+        if ($lead->payment_method === 'cod'
+            && $this->metaConfig->getCodPurchaseTrigger() === 'on_delivered'
+            && in_array($validated['status'], ['collected', 'delivered'], true)) {
+            $this->metaDispatcher->trackWaterCollection(
+                lead: $lead->fresh(),
+                trackPurchase: true,
+                request: $request,
+                flashToBrowser: false,
+                serverOnly: true
+            );
+        }
 
         return back()->with('success', "Lead #{$lead->lead_number} updated successfully.");
     }

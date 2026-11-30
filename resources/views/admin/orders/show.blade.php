@@ -446,6 +446,60 @@
                     </a>
                 </div>
             </div>
+
+            @if($order->utm_source || $order->utm_campaign || $order->meta_fbp || $order->meta_fbc || $order->meta_purchase_event_id || $order->landing_page)
+                <!-- Meta Ad Attribution & CAPI -->
+                <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5 shadow-xs text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-[11px] uppercase font-semibold text-slate-500 tracking-wider">Meta Ad Attribution</div>
+                        <a href="{{ route('admin.meta-tracking.index', ['search' => $order->meta_purchase_event_id]) }}" class="text-[11px] font-medium text-amber-700 hover:text-amber-800">CAPI Log &rarr;</a>
+                    </div>
+                    <div class="space-y-1.5 text-[11px] text-slate-600">
+                        @if($order->meta_purchase_event_id)
+                            <div>
+                                <span class="text-slate-400">Purchase Event ID:</span>
+                                <span class="font-mono text-slate-800 break-all">{{ $order->meta_purchase_event_id }}</span>
+                            </div>
+                        @endif
+                        @if($order->utm_source || $order->utm_medium)
+                            <div>
+                                <span class="text-slate-400">Source / Medium:</span>
+                                <span class="font-medium text-slate-800">{{ $order->utm_source ?? '-' }} / {{ $order->utm_medium ?? '-' }}</span>
+                            </div>
+                        @endif
+                        @if($order->utm_campaign)
+                            <div>
+                                <span class="text-slate-400">Campaign:</span>
+                                <span class="font-medium text-slate-800">{{ $order->utm_campaign }}</span>
+                            </div>
+                        @endif
+                        @if($order->utm_content || $order->utm_term)
+                            <div>
+                                <span class="text-slate-400">Ad Content / Term:</span>
+                                <span class="text-slate-800">{{ $order->utm_content ?? '-' }} / {{ $order->utm_term ?? '-' }}</span>
+                            </div>
+                        @endif
+                        @if($order->meta_fbc)
+                            <div>
+                                <span class="text-slate-400">Meta _fbc:</span>
+                                <span class="font-mono text-slate-800 break-all">{{ \Illuminate\Support\Str::limit($order->meta_fbc, 48) }}</span>
+                            </div>
+                        @endif
+                        @if($order->meta_fbp)
+                            <div>
+                                <span class="text-slate-400">Meta _fbp:</span>
+                                <span class="font-mono text-slate-800 break-all">{{ $order->meta_fbp }}</span>
+                            </div>
+                        @endif
+                        @if($order->landing_page)
+                            <div>
+                                <span class="text-slate-400">Landing Page:</span>
+                                <span class="font-mono text-slate-700 break-all">{{ \Illuminate\Support\Str::limit($order->landing_page, 90) }}</span>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 </x-admin-layout>

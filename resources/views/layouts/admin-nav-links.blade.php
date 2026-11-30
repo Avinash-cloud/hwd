@@ -196,6 +196,31 @@
                 <span>Pricing Rules</span>
             </a>
 
+            @php
+                $metaFailedCount = 0;
+                try {
+                    if (\App\Models\MetaTrackingEvent::hasTable()) {
+                        $metaFailedCount = \App\Models\MetaTrackingEvent::where('status', 'failed')->count();
+                    }
+                } catch (\Throwable) {
+                    $metaFailedCount = 0;
+                }
+            @endphp
+            <a href="{{ route('admin.meta-tracking.index') }}"
+               class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('admin.meta-tracking.*') ? 'bg-amber-50 text-amber-900 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.meta-tracking.*') ? 'text-amber-600' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    <span class="truncate">Meta Pixel &amp; CAPI</span>
+                </div>
+                @if($metaFailedCount > 0)
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                        {{ $metaFailedCount }}
+                    </span>
+                @endif
+            </a>
+
             <a href="{{ route('admin.reports.index') }}"
                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition {{ request()->routeIs('admin.reports.*') ? 'bg-amber-50 text-amber-900 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' }}">
                 <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.reports.*') ? 'text-amber-600' : 'text-slate-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor">

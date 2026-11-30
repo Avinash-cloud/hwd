@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Meta\MetaConfigService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,6 +15,18 @@ class SiteSetting extends Model
         'value',
         'description',
     ];
+
+    protected static function booted(): void
+    {
+        $invalidateMetaCache = static function (self $setting): void {
+            if (str_starts_with((string) $setting->key, 'meta_')) {
+                app(MetaConfigService::class)->forgetCache();
+            }
+        };
+
+        static::saved($invalidateMetaCache);
+        static::deleted($invalidateMetaCache);
+    }
 
     /**
      * Get a setting value by key with optional default.

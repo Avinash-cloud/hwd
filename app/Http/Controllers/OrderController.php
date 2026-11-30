@@ -6,6 +6,8 @@ use App\Models\Address;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaEventDispatcher;
 use App\Services\NimbusPostService;
 use App\Services\OrderMailService;
 use App\Services\QrCodeService;
@@ -22,7 +24,9 @@ class OrderController extends Controller
         protected QrCodeService $qrCodeService,
         protected NimbusPostService $nimbusPostService,
         protected OrderMailService $orderMailService,
-        protected InventoryService $inventoryService
+        protected InventoryService $inventoryService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaAttributionService $metaAttribution
     ) {}
 
     /**
@@ -99,6 +103,7 @@ class OrderController extends Controller
             'email' => $email,
             'phone' => $phone,
             'password' => Hash::make($request->input('password')),
+            ...$this->metaAttribution->getDbAttributionFields($request),
         ]);
 
         // Save shipping address for user
@@ -126,6 +131,8 @@ class OrderController extends Controller
         ]);
 
         Auth::login($user);
+
+        $this->metaDispatcher->trackRegistration($user, 'post_order', $request, flashToBrowser: true);
 
         return redirect()->route('orders.show', $orderNumber)->with(
             'success',

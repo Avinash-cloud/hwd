@@ -18,6 +18,7 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <x-meta-pixel />
     </head>
     <body class="font-sans text-slate-900 antialiased bg-[#FFFDF7] min-h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8">
         <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
@@ -42,5 +43,6 @@
                 </a>
             </div>
         </div>
+        <x-cookie-consent-banner />
     </body>
 </html>

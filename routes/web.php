@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\GalleryController as AdminGalleryController;
 use App\Http\Controllers\Admin\MembershipBenefitController as AdminMembershipBenefitController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
+use App\Http\Controllers\Admin\MetaTrackingController as AdminMetaTrackingController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
@@ -27,6 +28,8 @@ use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MembershipController;
+use App\Http\Controllers\MetaCatalogFeedController;
+use App\Http\Controllers\MetaTrackingController;
 use App\Http\Controllers\NimbusPostWebhookController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
@@ -102,6 +105,15 @@ Route::post('/cart/coupon/remove', [CartController::class, 'removeCoupon'])->nam
 
 // Predictive Search API
 Route::get('/api/search', [ProductController::class, 'apiSearch'])->name('api.search');
+
+// Meta Conversions API client micro-event beacon
+Route::post('/meta/track', [MetaTrackingController::class, 'track'])
+    ->middleware('throttle:60,1')
+    ->name('meta.track');
+
+// Meta Product Catalog XML Feed
+Route::get('/feeds/meta-catalog.xml', [MetaCatalogFeedController::class, 'index'])
+    ->name('feeds.meta-catalog');
 
 // Bulk Order Inquiries API
 Route::post('/api/bulk-inquiry', [BulkOrderInquiryController::class, 'store'])->name('bulk-inquiry.store');
@@ -218,6 +230,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
     Route::post('/settings', [AdminSettingsController::class, 'update'])->name('settings.update');
+    Route::post('/settings/meta-test', [AdminSettingsController::class, 'testMetaCapi'])->name('settings.metaTest');
+
+    Route::get('/meta-tracking', [AdminMetaTrackingController::class, 'index'])->name('meta-tracking.index');
+    Route::post('/meta-tracking/test-ping', [AdminMetaTrackingController::class, 'sendTestPing'])->name('meta-tracking.test-ping');
+    Route::post('/meta-tracking/{event}/retry', [AdminMetaTrackingController::class, 'retry'])->name('meta-tracking.retry');
 
     Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export/{type}', [AdminReportController::class, 'export'])->name('reports.export');

@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\MembershipSubscription;
 use App\Models\Product;
 use App\Models\SiteSetting;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -13,6 +15,11 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaProductCatalogHelper $catalogHelper
+    ) {}
+
     /**
      * Display product catalog.
      */
@@ -98,6 +105,37 @@ class ProductController extends Controller
         $monthlyAutoDebit = $billing['total_monthly_charge'];
         $monthlyVolume = $billing['product']?->volume_ml ?? 500;
 
+        $contentIds = $currentPageItems
+            ->map(fn (Product $p): string => $this->catalogHelper->productContentId($p, $p->active_variant))
+            ->values()
+            ->all();
+
+        if ($request->filled('search')) {
+            $this->metaDispatcher->dispatchDual(
+                eventName: 'Search',
+                customData: [
+                    'search_string' => trim((string) $request->input('search')),
+                    'content_category' => $request->input('category'),
+                    'content_ids' => $contentIds,
+                    'currency' => MetaProductCatalogHelper::CURRENCY,
+                ],
+                request: $request,
+                user: $request->user()
+            );
+        } elseif ($request->filled('category') || $request->input('type') === 'gangajal') {
+            $this->metaDispatcher->dispatchDual(
+                eventName: 'ViewCategory',
+                customData: [
+                    'content_category' => (string) ($request->input('category') ?: 'Sacred Gangajal'),
+                    'content_ids' => $contentIds,
+                    'currency' => MetaProductCatalogHelper::CURRENCY,
+                ],
+                request: $request,
+                user: $request->user(),
+                isCustom: true
+            );
+        }
+
         return view('products.index', compact(
             'products',
             'categories',
@@ -176,7 +214,7 @@ class ProductController extends Controller
     /**
      * Display single product detail.
      */
-    public function show(string $slug): View
+    public function show(string $slug, Request $request): View
     {
         $hasPivot = Product::hasCategoryProductTable();
         $relations = [
@@ -219,6 +257,28 @@ class ProductController extends Controller
         $user = auth()->user();
         $isVerifiedPurchaser = $product->canUserReview($user);
         $userReview = $product->getUserReview($user);
+
+        $activeVariants = $product->variants->where('is_active', true)->values();
+        $selectedVariant = null;
+        if ($request->filled('variant')) {
+            $variantParam = (string) $request->input('variant');
+            $selectedVariant = $activeVariants->first(function ($v) use ($variantParam): bool {
+                return (string) $v->id === $variantParam
+                    || (string) $v->volume_ml === $variantParam
+                    || strtolower(str_replace(' ', '', (string) $v->name)) === strtolower(str_replace(' ', '', $variantParam));
+            });
+        }
+        if (! $selectedVariant && $activeVariants->isNotEmpty()) {
+            $selectedVariant = $activeVariants->first();
+        }
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'ViewContent',
+            customData: $this->catalogHelper->buildProductViewData($product, $selectedVariant),
+            request: $request,
+            user: $user,
+            trackable: $product
+        );
 
         return view('products.show', compact('product', 'relatedProducts', 'allProducts', 'membershipFee', 'validityYears', 'shippingRate', 'isVerifiedPurchaser', 'userReview'));
     }

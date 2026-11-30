@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\ContactInquiry;
 use App\Models\MembershipSubscription;
 use App\Models\SiteSetting;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use App\Services\RazorpayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +18,13 @@ use Illuminate\View\View;
 
 class PageController extends Controller
 {
-    public function __construct(protected RazorpayService $razorpayService) {}
+    public function __construct(
+        protected RazorpayService $razorpayService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaProductCatalogHelper $catalogHelper,
+        protected MetaAttributionService $metaAttribution,
+        protected MetaConfigService $metaConfig
+    ) {}
 
     public function about(): View
     {
@@ -43,11 +53,27 @@ class PageController extends Controller
         return view('pages.contact', compact('supportPhone', 'supportEmail'));
     }
 
-    public function onlinePuja(): View
+    public function onlinePuja(Request $request): View
     {
         $supportPhone = SiteSetting::get('support_phone', '+91 7042482555');
         $supportEmail = SiteSetting::get('support_email', 'sales@haridwarbliss.com');
         $razorpayKeyId = $this->razorpayService->getKeyId();
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'ViewContent',
+            customData: [
+                'content_type' => 'product_group',
+                'content_ids' => [
+                    $this->catalogHelper->pujaPackageContentId(5100),
+                    $this->catalogHelper->pujaPackageContentId(11000),
+                ],
+                'content_name' => 'Haridwar Online Puja & Vedic Rituals',
+                'content_category' => 'Online Puja',
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $request->user()
+        );
 
         return view('pages.online-puja', compact('supportPhone', 'supportEmail', 'razorpayKeyId'));
     }
@@ -78,6 +104,34 @@ class PageController extends Controller
             'phone' => $validated['phone'] ?? '',
         ]);
 
+        $contentId = $this->catalogHelper->pujaPackageContentId($amount);
+        $metaEvent = $this->metaDispatcher->dispatchDual(
+            eventName: 'InitiateCheckout',
+            customData: [
+                'content_type' => 'product',
+                'content_ids' => [$contentId],
+                'content_name' => $packageName,
+                'contents' => [
+                    [
+                        'id' => $contentId,
+                        'quantity' => 1,
+                        'item_price' => round($amount, 2),
+                    ],
+                ],
+                'num_items' => 1,
+                'value' => round($amount, 2),
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            rawUserData: [
+                'full_name' => $validated['devotee_name'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+            ],
+            request: $request,
+            user: $request->user(),
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -91,6 +145,7 @@ class PageController extends Controller
                 'contact' => $validated['phone'] ?? '',
             ],
             'is_mock' => $order['is_mock'] ?? false,
+            'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
         ]);
     }
 
@@ -157,7 +212,9 @@ class PageController extends Controller
             .($razorpayPaymentId ? "Razorpay Payment ID: {$razorpayPaymentId}\n" : '')
             ."Agreement: Devotee agreed to Haridwar Ghat E-Puja Terms & Conditions (tiered cancellation & rescheduling policy).\n";
 
-        ContactInquiry::create([
+        $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $request->user());
+
+        $inquiry = ContactInquiry::create([
             'name' => $validated['devotee_name'],
             'email' => $validated['email'] ?? 'devotee@haridwarbliss.com',
             'phone' => $validated['phone'],
@@ -170,7 +227,27 @@ class PageController extends Controller
             'razorpay_signature' => $razorpaySignature,
             'message' => $message,
             'status' => 'unread',
+            ...$attributionFields,
         ]);
+
+        $this->metaDispatcher->trackOnlinePujaBooking(
+            inquiry: $inquiry,
+            packageName: $validated['package'],
+            amount: $amount,
+            rawUserData: [
+                'full_name' => $validated['devotee_name'],
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'],
+                'city' => $validated['city'],
+                'state' => $validated['state'],
+                'postal_code' => $validated['pincode'],
+                'country' => 'in',
+                'external_id' => 'hb_puja_'.$inquiry->id,
+            ],
+            trackPurchase: $paymentStatus === 'paid',
+            request: $request,
+            flashToBrowser: true
+        );
 
         return back()->with('booking_success', [
             'package' => $validated['package'],
@@ -194,14 +271,19 @@ class PageController extends Controller
             'message' => 'required|string|max:3000',
         ]);
 
-        ContactInquiry::create([
+        $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $request->user());
+
+        $inquiry = ContactInquiry::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'subject' => $validated['subject'],
             'message' => $validated['message'],
             'status' => 'unread',
+            ...$attributionFields,
         ]);
+
+        $this->metaDispatcher->trackContactInquiry($inquiry, $request, flashToBrowser: true);
 
         return back()->with('success', 'Jai Gange! Your message has been received. Our sewa team will respond within 24 hours.');
     }

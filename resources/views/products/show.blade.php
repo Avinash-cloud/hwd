@@ -113,6 +113,21 @@
                 url.searchParams.set('variant', id);
                 window.history.replaceState({}, '', url.toString());
             } catch (e) {}
+
+            if (window.HaridwarMeta && this.activeVariant) {
+                const variantPrice = Number(this.activeVariant.price || 0);
+                const payload = {
+                    content_type: 'product',
+                    content_ids: [`HB-VAR-${this.activeVariant.id}`],
+                    content_name: @js($product->name) + ` (${this.activeVariant.name})`,
+                    content_category: @js($product->category?->name ?? 'Sacred Items'),
+                    currency: 'INR',
+                };
+                if (this.isInStock) {
+                    payload.value = variantPrice;
+                }
+                window.HaridwarMeta.trackDual('ViewContent', payload, 'pdp_var');
+            }
         },
 
         setMainImage(url, index) {
@@ -165,6 +180,9 @@
             .then(data => {
                 this.adding = false;
                 if (data && data.success) {
+                    if (data.meta_event && window.HaridwarMeta) {
+                        window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     if (redirectCheckout) {
                         window.location.href = '{{ route('checkout.index') }}';

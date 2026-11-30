@@ -23,6 +23,7 @@
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <x-meta-pixel />
     <style>
         [x-cloak] {
             display: none !important;
@@ -258,6 +259,9 @@
 
     <!-- Slide-over Ajax Cart Drawer -->
     <x-cart-drawer />
+
+    <!-- Privacy Cookie Consent Banner (when enabled) -->
+    <x-cookie-consent-banner />
 </body>
 
 </html>

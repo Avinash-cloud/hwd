@@ -12,6 +12,10 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Models\SubscriptionLog;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +28,10 @@ class MembershipController extends Controller
 {
     public function __construct(
         protected RazorpayService $razorpayService,
-        protected SubscriptionOrderService $subscriptionOrderService
+        protected SubscriptionOrderService $subscriptionOrderService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaAttributionService $metaAttribution,
+        protected MetaConfigService $metaConfig
     ) {}
 
     /**
@@ -44,6 +51,19 @@ class MembershipController extends Controller
         $monthlyProductPrice = $billing['product_price'];
         $monthlyDeliveryCharge = $billing['delivery_charge'];
         $monthlyAutoDebit = $billing['total_monthly_charge'];
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'ViewContent',
+            customData: [
+                'content_type' => 'product',
+                'content_ids' => [MetaProductCatalogHelper::MEMBERSHIP_CONTENT_ID],
+                'content_name' => 'Blu Bliss 5-Year Sacred Membership',
+                'value' => round($membershipFee, 2),
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $user
+        );
 
         return view('membership.join', compact(
             'user',
@@ -109,6 +129,21 @@ class MembershipController extends Controller
             'email' => $user->email,
         ]);
 
+        $metaEvent = $this->metaDispatcher->dispatchDual(
+            eventName: 'InitiateCheckout',
+            customData: [
+                'content_type' => 'product',
+                'content_ids' => [MetaProductCatalogHelper::MEMBERSHIP_CONTENT_ID],
+                'content_name' => 'Blu Bliss 5-Year Sacred Membership',
+                'num_items' => 1,
+                'value' => round($fee, 2),
+                'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $user,
+            skipBrowser: true
+        );
+
         return response()->json([
             'subscription_id' => $sub['id'],
             'order_id' => $order['id'],
@@ -126,6 +161,7 @@ class MembershipController extends Controller
                 'contact' => $user->phone ?? '',
             ],
             'is_mock' => $sub['is_mock'] ?? false,
+            'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
         ]);
     }
 
@@ -218,6 +254,7 @@ class MembershipController extends Controller
         );
 
         $invoiceNumber = 'HB-MEM-'.date('Ymd').'-'.strtoupper(Str::random(4));
+        $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $user);
 
         // 1. Create 5-Year Membership
         $membership = Membership::create([
@@ -235,6 +272,7 @@ class MembershipController extends Controller
             'terms_ip_address' => $request->ip(),
             'terms_user_agent' => $request->userAgent(),
             'terms_version' => '1.0',
+            ...$attributionFields,
         ]);
 
         // 2. Identify active product and monthly billing breakdown (Product Price + Delivery Charge)
@@ -306,6 +344,7 @@ class MembershipController extends Controller
             'qr_token' => $qrToken,
             'shipping_address' => $shippingAddressArray,
             'customer_notes' => "Month 1 complimentary Gangajal dispatch — entirely free as Blu Bliss 5-Year Membership welcome benefit (Product ₹{$productPrice} + Delivery ₹{$deliveryCharge} waived).",
+            ...$attributionFields,
         ]);
 
         if ($monthlyGangajal) {
@@ -341,6 +380,16 @@ class MembershipController extends Controller
 
         // 6. Auto-book shipment and send confirmation email for Month 1
         $this->subscriptionOrderService->bookShipmentAndNotify($order, $subRecord);
+
+        // 7. Meta Pixel & Conversions API Subscribe + Purchase tracking
+        $this->metaDispatcher->trackMembershipActivation(
+            membership: $membership,
+            user: $user,
+            monthlyDebit: $monthlyDebit,
+            request: $request,
+            includePurchase: true,
+            flashToBrowser: true
+        );
 
         return redirect()->route('dashboard')->with(
             'success',
@@ -588,8 +637,18 @@ class MembershipController extends Controller
 
             if ($order) {
                 $this->subscriptionOrderService->bookShipmentAndNotify($order, $subRecord);
+                $this->metaDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
             }
         }
+
+        $this->metaDispatcher->trackMembershipActivation(
+            membership: $membership,
+            user: $user,
+            monthlyDebit: $monthlyDebit,
+            request: $request,
+            includePurchase: false,
+            flashToBrowser: true
+        );
 
         return redirect()->route('dashboard')->with(
             'success',

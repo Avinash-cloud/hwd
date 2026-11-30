@@ -40,6 +40,17 @@ class WaterCollectionLead extends Model
         'admin_notes',
         'ip_address',
         'user_agent',
+        'meta_fbp',
+        'meta_fbc',
+        'meta_client_ip',
+        'meta_user_agent',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'landing_page',
+        'meta_event_id',
     ];
 
     protected function casts(): array

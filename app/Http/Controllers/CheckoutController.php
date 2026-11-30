@@ -10,6 +10,10 @@ use App\Models\OrderItem;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\Meta\MetaAttributionService;
+use App\Services\Meta\MetaConfigService;
+use App\Services\Meta\MetaEventDispatcher;
+use App\Services\Meta\MetaProductCatalogHelper;
 use App\Services\NimbusPostService;
 use App\Services\OrderMailService;
 use App\Services\RazorpayService;
@@ -28,7 +32,11 @@ class CheckoutController extends Controller
         protected CartService $cartService,
         protected RazorpayService $razorpayService,
         protected NimbusPostService $nimbusPostService,
-        protected OrderMailService $orderMailService
+        protected OrderMailService $orderMailService,
+        protected MetaEventDispatcher $metaDispatcher,
+        protected MetaProductCatalogHelper $catalogHelper,
+        protected MetaAttributionService $metaAttribution,
+        protected MetaConfigService $metaConfig
     ) {}
 
     /**
@@ -63,6 +71,13 @@ class CheckoutController extends Controller
         $defaultAddress = $user ? $user->defaultAddress : null;
         $razorpayKeyId = $this->razorpayService->getKeyId();
 
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'InitiateCheckout',
+            customData: $this->catalogHelper->buildCartData($cartDetails),
+            request: $request,
+            user: $user
+        );
+
         return view('checkout.index', compact('cartDetails', 'user', 'addresses', 'defaultAddress', 'guestCheckoutEnabled', 'razorpayKeyId'));
     }
 
@@ -86,6 +101,16 @@ class CheckoutController extends Controller
             'user_id' => $user?->id ?? 'guest',
         ]);
 
+        $paymentInfoData = $this->catalogHelper->buildCartData($cartDetails);
+        $paymentInfoData['payment_type'] = 'razorpay';
+        $metaEvent = $this->metaDispatcher->dispatchDual(
+            eventName: 'AddPaymentInfo',
+            customData: $paymentInfoData,
+            request: $request,
+            user: $user,
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -99,6 +124,7 @@ class CheckoutController extends Controller
                 'contact' => $user?->phone ?? '',
             ],
             'is_mock' => $order['is_mock'] ?? false,
+            'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
         ]);
     }
 
@@ -175,16 +201,20 @@ class CheckoutController extends Controller
             $validated = $request->validate($validationRules);
 
             // Handle guest account creation if requested
+            $metaAttributionFields = $this->metaAttribution->getDbAttributionFields($request, $user);
+
             if (! $user && $request->boolean('create_account')) {
                 $newUser = User::create([
                     'name' => $validated['recipient_name'],
                     'email' => $validated['email'],
                     'phone' => $validated['phone'],
                     'password' => Hash::make($request->input('password')),
+                    ...$metaAttributionFields,
                 ]);
 
                 Auth::login($newUser);
                 $user = $newUser;
+                $this->metaDispatcher->trackRegistration($newUser, 'checkout', $request, flashToBrowser: true);
 
                 Address::create([
                     'user_id' => $user->id,
@@ -253,6 +283,7 @@ class CheckoutController extends Controller
         // Create Order
         $orderNumber = 'HB-ORD-'.date('Ymd').'-'.strtoupper(Str::random(4));
         $qrToken = 'HB-QR-'.Str::uuid()->toString();
+        $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $user);
 
         $order = Order::create([
             'order_number' => $orderNumber,
@@ -278,6 +309,7 @@ class CheckoutController extends Controller
             'qr_token' => $qrToken,
             'shipping_address' => $shippingAddress,
             'customer_notes' => $request->input('customer_notes'),
+            ...$attributionFields,
         ]);
 
         // If user is authenticated, link any prior guest orders that matched this email
@@ -321,6 +353,24 @@ class CheckoutController extends Controller
 
         // Store session authorization for guest to view their order confirmation page
         session()->put('guest_order_access_'.$order->order_number, true);
+
+        // Meta Pixel + Conversions API Purchase & COD AddPaymentInfo tracking
+        if ($paymentMethod === 'cod') {
+            $codPaymentData = $this->catalogHelper->buildOrderData($order);
+            $codPaymentData['payment_type'] = 'cod';
+            $this->metaDispatcher->dispatchDual(
+                eventName: 'AddPaymentInfo',
+                customData: $codPaymentData,
+                request: $request,
+                user: $user,
+                trackable: $order,
+                flashToBrowser: true
+            );
+        }
+
+        if ($paymentStatus === 'paid' || $this->metaConfig->getCodPurchaseTrigger() === 'on_order_placed') {
+            $this->metaDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
+        }
 
         // Clear cart
         $this->cartService->clear();

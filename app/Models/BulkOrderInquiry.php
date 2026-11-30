@@ -27,6 +27,14 @@ class BulkOrderInquiry extends Model
         'admin_notes',
         'ip_address',
         'user_agent',
+        'meta_fbp',
+        'meta_fbc',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'landing_page',
     ];
 
     protected function casts(): array

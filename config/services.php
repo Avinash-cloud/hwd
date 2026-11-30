@@ -63,4 +63,20 @@ return [
         'mock_mode' => env('NIMBUSPOST_MOCK_MODE', false),
     ],
 
+    'meta' => [
+        'pixel_enabled' => filter_var(env('META_PIXEL_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'pixel_id' => env('META_PIXEL_ID'),
+        'capi_enabled' => filter_var(env('META_CAPI_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'capi_access_token' => env('META_CAPI_ACCESS_TOKEN'),
+        'test_event_code' => env('META_CAPI_TEST_EVENT_CODE'),
+        'graph_api_version' => env('META_GRAPH_API_VERSION', 'v22.0'),
+        'capi_pageview_enabled' => filter_var(env('META_CAPI_PAGEVIEW_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'exclude_admins' => filter_var(env('META_EXCLUDE_ADMINS', true), FILTER_VALIDATE_BOOLEAN),
+        'cod_purchase_trigger' => env('META_COD_PURCHASE_TRIGGER', 'on_order_placed'),
+        'recurring_event_mode' => env('META_RECURRING_EVENT_MODE', 'purchase'),
+        'consent_banner_enabled' => filter_var(env('META_CONSENT_BANNER_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'queue_connection' => env('META_QUEUE_CONNECTION'),
+        'debug_logging' => filter_var(env('META_DEBUG_LOGGING', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

@@ -366,6 +366,14 @@
                 this.errorMessage = null;
                 this.errors = {};
                 document.body.classList.add('overflow-hidden');
+
+                if (window.HaridwarMeta) {
+                    window.HaridwarMeta.trackDual('CustomizeProduct', {
+                        content_type: 'product',
+                        content_ids: this.form.productId ? [`HB-PROD-${this.form.productId}`] : [],
+                        content_category: 'Bulk Inquiry',
+                    }, 'bulk_open');
+                }
             },
 
             closeModal() {
@@ -430,6 +438,10 @@
                         }
                         this.submitting = false;
                         return;
+                    }
+
+                    if (data.meta_event && window.HaridwarMeta) {
+                        window.HaridwarMeta.trackServerPrepared(data.meta_event);
                     }
 
                     this.submitted = true;

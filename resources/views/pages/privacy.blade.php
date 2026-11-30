@@ -306,8 +306,8 @@
                             <p>Transaction-related information may be shared with payment processors, banks or other relevant financial service providers to process, verify and reconcile payments.</p>
                         </div>
                         <div>
-                            <h3 class="font-bold text-slate-900">C. Website Hosting and Technology Providers</h3>
-                            <p>Technical information may be processed by hosting providers, infrastructure providers and other technology service providers to operate, maintain and secure the website.</p>
+                            <h3 class="font-bold text-slate-900">C. Website Hosting, Analytics, and Advertising Measurement Providers</h3>
+                            <p>Technical information and hashed customer matching identifiers (such as SHA-256 hashed email address, phone number, city, state, postal code, and click/browser identifiers) may be processed by hosting providers, infrastructure providers, analytics providers, and advertising measurement partners &mdash; including Meta Platforms (Meta Pixel and Meta Conversions API) &mdash; to operate, secure, measure campaign conversions, and improve the relevance of advertisements.</p>
                         </div>
                         <div>
                             <h3 class="font-bold text-slate-900">D. Professional and Business Service Providers</h3>
@@ -331,16 +331,14 @@
                         <span class="w-7 h-7 rounded-full bg-[#D97706]/15 text-[#881337] flex items-center justify-center font-mono text-xs">6</span>
                         <span>Cookies and Similar Technologies</span>
                     </h2>
-                    <p>Our website or its service providers may use cookies and similar technologies to support website operations and improve the browsing experience.</p>
-                    <p>Cookies are small data files that may be stored on your device when you visit a website. Depending on their configuration, cookies may be used for:</p>
+                    <p>Our website or its service providers may use cookies, pixels, local storage, and similar technologies to support website operations, measure campaign performance, and improve the browsing experience.</p>
+                    <p>Cookies are small data files that may be stored on your device when you visit a website. Specifically, we may use:</p>
                     <ul class="list-disc pl-5 space-y-1 text-slate-700 text-xs">
-                        <li>Essential website functionality.</li>
-                        <li>Maintaining user preferences.</li>
-                        <li>Website performance monitoring.</li>
-                        <li>Understanding website usage.</li>
-                        <li>Security and fraud prevention.</li>
+                        <li><strong>Essential website cookies:</strong> Session authentication, CSRF protection, shopping cart state, and optional consent preference (<code class="font-mono text-[11px] bg-amber-50 px-1 rounded">hb_cookie_consent</code>).</li>
+                        <li><strong>Meta Pixel &amp; Attribution cookies:</strong> First-party identifiers (<code class="font-mono text-[11px] bg-amber-50 px-1 rounded">_fbp</code> and <code class="font-mono text-[11px] bg-amber-50 px-1 rounded">_fbc</code>) and UTM parameters used to associate storefront visits and purchases with Meta advertising campaigns while deduplicating browser events against server-side Conversions API dispatches via shared event IDs.</li>
+                        <li><strong>Website performance monitoring &amp; preferences:</strong> Maintaining user preferences, understanding website usage, and security / fraud prevention.</li>
                     </ul>
-                    <p>You may manage or disable cookies through your browser settings.</p>
+                    <p>You may manage or disable cookies through your browser settings (or via our cookie preferences prompt when enabled). Note that we also transmit server-side conversion events via the Meta Conversions API with SHA-256 hashed customer details so purchase and booking attribution remains accurate even when browser tracking is restricted.</p>
                     <p>Please note that disabling certain cookies may affect the functionality or performance of some website features.</p>
                     <p class="text-xs text-slate-600">Where required by applicable law, we will obtain the necessary consent before using non-essential cookies or similar technologies.</p>
                 </section>

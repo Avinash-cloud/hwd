@@ -31,6 +31,16 @@ class User extends Authenticatable
         'password',
         'is_admin',
         'is_active',
+        'meta_fbp',
+        'meta_fbc',
+        'meta_client_ip',
+        'meta_user_agent',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'landing_page',
     ];
 
     /**

@@ -4,11 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog;
 use App\Models\Product;
+use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BlogController extends Controller
 {
+    public function __construct(
+        protected MetaEventDispatcher $metaDispatcher
+    ) {}
+
     /**
      * Display a listing of published spiritual blog articles.
      */
@@ -48,12 +53,25 @@ class BlogController extends Controller
     /**
      * Display the specified spiritual article.
      */
-    public function show(string $slug): View
+    public function show(string $slug, Request $request): View
     {
         $blog = Blog::published()->where('slug', $slug)->firstOrFail();
 
         // Increment view count safely
         $blog->increment('views_count');
+
+        $this->metaDispatcher->dispatchDual(
+            eventName: 'ViewContent',
+            customData: [
+                'content_type' => 'article',
+                'content_ids' => ['HB-BLOG-'.$blog->id],
+                'content_name' => $blog->title,
+                'content_category' => $blog->category ?: 'Spiritual Wisdom',
+            ],
+            request: $request,
+            user: $request->user(),
+            trackable: $blog
+        );
 
         // Fetch related articles from same category
         $relatedBlogs = Blog::published()

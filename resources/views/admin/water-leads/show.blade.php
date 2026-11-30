@@ -265,9 +265,32 @@
             <!-- Metadata info -->
             <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2 text-[11px] text-slate-500">
                 <span class="font-bold text-slate-700 block">System Audit Info</span>
-                <div>IP Address: <span class="font-mono text-slate-800">{{ $lead->ip_address ?? 'N/A' }}</span></div>
+                <div>IP Address: <span class="font-mono text-slate-800">{{ $lead->ip_address ?? ($lead->meta_client_ip ?? 'N/A') }}</span></div>
                 <div>Created: <span class="text-slate-800">{{ $lead->created_at?->diffForHumans() }}</span></div>
                 <div>Last Updated: <span class="text-slate-800">{{ $lead->updated_at?->diffForHumans() }}</span></div>
+                @if($lead->meta_event_id || $lead->utm_source || $lead->utm_campaign || $lead->meta_fbc || $lead->meta_fbp)
+                    <div class="pt-2 mt-2 border-t border-slate-100 space-y-1">
+                        <span class="font-bold text-slate-700 block">Meta Attribution</span>
+                        @if($lead->meta_event_id)
+                            <div>Event ID: <span class="font-mono text-slate-800 break-all">{{ $lead->meta_event_id }}</span></div>
+                        @endif
+                        @if($lead->utm_source || $lead->utm_medium)
+                            <div>Source / Medium: <span class="text-slate-800">{{ $lead->utm_source ?? '-' }} / {{ $lead->utm_medium ?? '-' }}</span></div>
+                        @endif
+                        @if($lead->utm_campaign)
+                            <div>Campaign: <span class="text-slate-800">{{ $lead->utm_campaign }}</span></div>
+                        @endif
+                        @if($lead->meta_fbc)
+                            <div>_fbc: <span class="font-mono text-slate-800 break-all">{{ \Illuminate\Support\Str::limit($lead->meta_fbc, 42) }}</span></div>
+                        @endif
+                        @if($lead->meta_fbp)
+                            <div>_fbp: <span class="font-mono text-slate-800 break-all">{{ $lead->meta_fbp }}</span></div>
+                        @endif
+                        @if($lead->landing_page)
+                            <div>Landing: <span class="font-mono text-slate-700 break-all">{{ \Illuminate\Support\Str::limit($lead->landing_page, 70) }}</span></div>
+                        @endif
+                    </div>
+                @endif
             </div>
 
         </div>
