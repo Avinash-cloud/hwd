@@ -231,6 +231,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
     Route::post('/settings', [AdminSettingsController::class, 'update'])->name('settings.update');
     Route::post('/settings/meta-test', [AdminSettingsController::class, 'testMetaCapi'])->name('settings.metaTest');
+    Route::post('/settings/google-test', [AdminSettingsController::class, 'testGoogleMeasurement'])->name('settings.googleTest');
 
     Route::get('/meta-tracking', [AdminMetaTrackingController::class, 'index'])->name('meta-tracking.index');
     Route::post('/meta-tracking/test-ping', [AdminMetaTrackingController::class, 'sendTestPing'])->name('meta-tracking.test-ping');

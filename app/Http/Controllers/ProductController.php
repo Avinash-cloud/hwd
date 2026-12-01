@@ -6,6 +6,8 @@ use App\Models\Category;
 use App\Models\MembershipSubscription;
 use App\Models\Product;
 use App\Models\SiteSetting;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\Meta\MetaProductCatalogHelper;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +19,9 @@ class ProductController extends Controller
 {
     public function __construct(
         protected MetaEventDispatcher $metaDispatcher,
-        protected MetaProductCatalogHelper $catalogHelper
+        protected MetaProductCatalogHelper $catalogHelper,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleEcommerceHelper $googleEcommerce
     ) {}
 
     /**
@@ -111,13 +115,22 @@ class ProductController extends Controller
             ->all();
 
         if ($request->filled('search')) {
+            $searchTerm = trim((string) $request->input('search'));
             $this->metaDispatcher->dispatchDual(
                 eventName: 'Search',
                 customData: [
-                    'search_string' => trim((string) $request->input('search')),
+                    'search_string' => $searchTerm,
                     'content_category' => $request->input('category'),
                     'content_ids' => $contentIds,
                     'currency' => MetaProductCatalogHelper::CURRENCY,
+                ],
+                request: $request,
+                user: $request->user()
+            );
+            $this->googleDispatcher->dispatchBrowser(
+                eventName: 'search',
+                params: [
+                    'search_term' => $searchTerm,
                 ],
                 request: $request,
                 user: $request->user()
@@ -133,6 +146,17 @@ class ProductController extends Controller
                 request: $request,
                 user: $request->user(),
                 isCustom: true
+            );
+        }
+
+        if ($currentPageItems->isNotEmpty()) {
+            $listLabel = (string) ($request->input('category') ?: ($request->input('type') === 'gangajal' ? 'Sacred Gangajal' : 'All Sacred Offerings'));
+            $listId = (string) ($request->input('category') ?: ($request->input('type') ?: 'catalog'));
+            $this->googleDispatcher->dispatchBrowser(
+                eventName: 'view_item_list',
+                params: $this->googleEcommerce->buildProductListData($currentPageItems, $listLabel, $listId),
+                request: $request,
+                user: $request->user()
             );
         }
 
@@ -278,6 +302,13 @@ class ProductController extends Controller
             request: $request,
             user: $user,
             trackable: $product
+        );
+
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'view_item',
+            params: $this->googleEcommerce->buildProductViewData($product, $selectedVariant),
+            request: $request,
+            user: $user
         );
 
         return view('products.show', compact('product', 'relatedProducts', 'allProducts', 'membershipFee', 'validityYears', 'shippingRate', 'isVerifiedPurchaser', 'userReview'));

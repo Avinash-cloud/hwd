@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Address;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\InventoryService;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -26,7 +27,8 @@ class OrderController extends Controller
         protected OrderMailService $orderMailService,
         protected InventoryService $inventoryService,
         protected MetaEventDispatcher $metaDispatcher,
-        protected MetaAttributionService $metaAttribution
+        protected MetaAttributionService $metaAttribution,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -133,6 +135,7 @@ class OrderController extends Controller
         Auth::login($user);
 
         $this->metaDispatcher->trackRegistration($user, 'post_order', $request, flashToBrowser: true);
+        $this->googleDispatcher->trackRegistration($user, 'post_order', $request, flashToBrowser: true);
 
         return redirect()->route('orders.show', $orderNumber)->with(
             'success',

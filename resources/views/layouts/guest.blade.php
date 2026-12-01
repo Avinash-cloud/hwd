@@ -19,8 +19,14 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <x-meta-pixel />
+        <x-google-analytics />
     </head>
     <body class="font-sans text-slate-900 antialiased bg-[#FFFDF7] min-h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+        @inject('googleTrackingConfig', 'App\Services\Google\GoogleConfigService')
+        @if ($googleTrackingConfig->isBrowserEnabled(auth()->user(), request()) && $googleTrackingConfig->isGtmTagId())
+            <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ urlencode($googleTrackingConfig->getPrimaryScriptTagId()) }}"
+            height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+        @endif
         <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
             <a href="/" class="inline-flex flex-col items-center group transition">
                 <x-application-logo class="w-16 h-16 shadow-lg rounded-2xl ring-1 ring-[#881337]/30 transition transform group-hover:scale-105" />

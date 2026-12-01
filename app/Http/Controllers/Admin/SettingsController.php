@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -14,12 +16,14 @@ use Illuminate\View\View;
 class SettingsController extends Controller
 {
     public function __construct(
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     public function index(): View
     {
         $meta = $this->metaConfig->getSettings();
+        $google = $this->googleConfig->getSettings();
 
         $settings = [
             'membership_fee' => SiteSetting::get('membership_fee', '500'),
@@ -44,6 +48,24 @@ class SettingsController extends Controller
             'meta_recurring_event_mode' => $meta['recurring_event_mode'],
             'meta_consent_banner_enabled' => $meta['consent_banner_enabled'] ? '1' : '0',
             'meta_debug_logging' => $meta['debug_logging'] ? '1' : '0',
+            'google_tracking_enabled' => $google['enabled'] ? '1' : '0',
+            'google_tag_id' => $google['tag_id'] ?? '',
+            'google_ga4_measurement_id' => $google['ga4_measurement_id'] ?? '',
+            'google_has_api_secret' => $this->googleConfig->hasGa4ApiSecret(),
+            'google_has_db_api_secret' => $google['has_db_api_secret'],
+            'google_ads_conversion_id' => $google['ads_conversion_id'] ?? '',
+            'google_ads_purchase_label' => $google['ads_labels']['purchase'] ?? '',
+            'google_ads_begin_checkout_label' => $google['ads_labels']['begin_checkout'] ?? '',
+            'google_ads_add_to_cart_label' => $google['ads_labels']['add_to_cart'] ?? '',
+            'google_ads_lead_label' => $google['ads_labels']['generate_lead'] ?? '',
+            'google_ads_signup_label' => $google['ads_labels']['sign_up'] ?? '',
+            'google_ads_subscribe_label' => $google['ads_labels']['subscribe'] ?? '',
+            'google_ads_contact_label' => $google['ads_labels']['contact'] ?? '',
+            'google_enhanced_conversions_enabled' => $google['enhanced_conversions_enabled'] ? '1' : '0',
+            'google_exclude_admins' => $google['exclude_admins'] ? '1' : '0',
+            'google_cod_purchase_trigger' => $google['cod_purchase_trigger'],
+            'google_consent_banner_enabled' => $google['consent_banner_enabled'] ? '1' : '0',
+            'google_tracking_debug_logging' => $google['debug_logging'] ? '1' : '0',
         ];
 
         return view('admin.settings.index', compact('settings'));
@@ -74,6 +96,24 @@ class SettingsController extends Controller
             'meta_recurring_event_mode' => 'nullable|in:purchase,custom,disabled',
             'meta_consent_banner_enabled' => 'nullable|boolean',
             'meta_debug_logging' => 'nullable|boolean',
+            'google_tracking_enabled' => 'nullable|boolean',
+            'google_tag_id' => ['nullable', 'string', 'max:50', 'regex:/^$|^(GTM|G|AW|GT)-[A-Z0-9-]+$/i'],
+            'google_ga4_measurement_id' => ['nullable', 'string', 'max:50', 'regex:/^$|^G-[A-Z0-9]+$/i'],
+            'google_ga4_api_secret' => 'nullable|string|max:255',
+            'clear_google_ga4_api_secret' => 'nullable|boolean',
+            'google_ads_conversion_id' => ['nullable', 'string', 'max:50', 'regex:/^$|^AW-[0-9]+$/i'],
+            'google_ads_purchase_label' => 'nullable|string|max:100',
+            'google_ads_begin_checkout_label' => 'nullable|string|max:100',
+            'google_ads_add_to_cart_label' => 'nullable|string|max:100',
+            'google_ads_lead_label' => 'nullable|string|max:100',
+            'google_ads_signup_label' => 'nullable|string|max:100',
+            'google_ads_subscribe_label' => 'nullable|string|max:100',
+            'google_ads_contact_label' => 'nullable|string|max:100',
+            'google_enhanced_conversions_enabled' => 'nullable|boolean',
+            'google_exclude_admins' => 'nullable|boolean',
+            'google_cod_purchase_trigger' => 'nullable|in:on_order_placed,on_delivered',
+            'google_consent_banner_enabled' => 'nullable|boolean',
+            'google_tracking_debug_logging' => 'nullable|boolean',
         ]);
 
         SiteSetting::set('membership_fee', $validated['membership_fee']);
@@ -115,6 +155,37 @@ class SettingsController extends Controller
             $this->metaConfig->forgetCache();
         }
 
+        if ($request->boolean('google_settings_present')) {
+            SiteSetting::set('google_tracking_enabled', $request->boolean('google_tracking_enabled') ? '1' : '0', 'Enable Google Analytics & Google Ads tracking');
+            SiteSetting::set('google_tag_id', strtoupper(trim((string) ($validated['google_tag_id'] ?? ''))), 'Primary Google Tag / GTM Container ID');
+            SiteSetting::set('google_ga4_measurement_id', strtoupper(trim((string) ($validated['google_ga4_measurement_id'] ?? ''))), 'Optional GA4 Measurement ID');
+            SiteSetting::set('google_ads_conversion_id', strtoupper(trim((string) ($validated['google_ads_conversion_id'] ?? ''))), 'Optional Google Ads Conversion ID');
+            SiteSetting::set('google_ads_purchase_label', trim((string) ($validated['google_ads_purchase_label'] ?? '')), 'Google Ads Purchase conversion label');
+            SiteSetting::set('google_ads_begin_checkout_label', trim((string) ($validated['google_ads_begin_checkout_label'] ?? '')), 'Google Ads Begin Checkout conversion label');
+            SiteSetting::set('google_ads_add_to_cart_label', trim((string) ($validated['google_ads_add_to_cart_label'] ?? '')), 'Google Ads Add to Cart conversion label');
+            SiteSetting::set('google_ads_lead_label', trim((string) ($validated['google_ads_lead_label'] ?? '')), 'Google Ads Lead conversion label');
+            SiteSetting::set('google_ads_signup_label', trim((string) ($validated['google_ads_signup_label'] ?? '')), 'Google Ads Sign Up conversion label');
+            SiteSetting::set('google_ads_subscribe_label', trim((string) ($validated['google_ads_subscribe_label'] ?? '')), 'Google Ads Subscribe conversion label');
+            SiteSetting::set('google_ads_contact_label', trim((string) ($validated['google_ads_contact_label'] ?? '')), 'Google Ads Contact conversion label');
+            SiteSetting::set('google_enhanced_conversions_enabled', $request->boolean('google_enhanced_conversions_enabled') ? '1' : '0', 'Enable Google Ads Enhanced Conversions hashed user_data');
+            SiteSetting::set('google_exclude_admins', $request->boolean('google_exclude_admins') ? '1' : '0', 'Exclude logged-in admins from Google tracking');
+            SiteSetting::set('google_cod_purchase_trigger', $validated['google_cod_purchase_trigger'] ?? 'on_order_placed', 'When to trigger Google Purchase for COD orders');
+            SiteSetting::set('google_consent_banner_enabled', $request->boolean('google_consent_banner_enabled') ? '1' : '0', 'Enable Google Consent Mode v2 cookie banner');
+            SiteSetting::set('google_tracking_debug_logging', $request->boolean('google_tracking_debug_logging') ? '1' : '0', 'Log Google Measurement Protocol events to google-tracking.log');
+
+            if ($request->boolean('clear_google_ga4_api_secret')) {
+                SiteSetting::set('google_ga4_api_secret_encrypted', '', 'Encrypted GA4 Measurement Protocol API Secret');
+            } elseif (! empty(trim((string) ($validated['google_ga4_api_secret'] ?? '')))) {
+                SiteSetting::set(
+                    'google_ga4_api_secret_encrypted',
+                    Crypt::encryptString(trim((string) $validated['google_ga4_api_secret'])),
+                    'Encrypted GA4 Measurement Protocol API Secret'
+                );
+            }
+
+            $this->googleConfig->forgetCache();
+        }
+
         return back()->with('success', 'Dynamic pricing rules and platform settings updated successfully.');
     }
 
@@ -130,6 +201,20 @@ class SettingsController extends Controller
                 'success',
                 "Meta CAPI diagnostic test succeeded! Event ID: {$result['event_id']} · HTTP {$result['http_status']} · FB Trace: ".($result['fbtrace_id'] ?? 'N/A')
             );
+        }
+
+        return back()->with('error', $result['message']);
+    }
+
+    /**
+     * Validate GA4 Measurement Protocol connectivity from the settings page.
+     */
+    public function testGoogleMeasurement(Request $request, GoogleEventDispatcher $dispatcher): RedirectResponse
+    {
+        $result = $dispatcher->sendDiagnosticMeasurementTest($request);
+
+        if ($result['success']) {
+            return back()->with('success', $result['message']);
         }
 
         return back()->with('error', $result['message']);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Batch;
 use App\Models\Order;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\QrCodeService;
 use Illuminate\Http\Request;
@@ -13,7 +14,8 @@ class TraceabilityController extends Controller
 {
     public function __construct(
         protected QrCodeService $qrCodeService,
-        protected MetaEventDispatcher $metaDispatcher
+        protected MetaEventDispatcher $metaDispatcher,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -52,6 +54,16 @@ class TraceabilityController extends Controller
             user: $request->user(),
             trackable: $order ?? $batch,
             isCustom: true
+        );
+
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'batch_verification',
+            params: [
+                'batch_number' => $batch?->batch_number,
+                'order_number' => $order?->order_number,
+            ],
+            request: $request,
+            user: $request->user()
         );
 
         return view('traceability.verify', compact('order', 'batch', 'token', 'qrSvg', 'verificationUrl'));

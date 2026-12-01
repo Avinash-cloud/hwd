@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ContactInquiry;
 use App\Models\MembershipSubscription;
 use App\Models\SiteSetting;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -23,7 +26,9 @@ class PageController extends Controller
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaProductCatalogHelper $catalogHelper,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     public function about(): View
@@ -70,6 +75,36 @@ class PageController extends Controller
                 'content_name' => 'Haridwar Online Puja & Vedic Rituals',
                 'content_category' => 'Online Puja',
                 'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $request->user()
+        );
+
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'view_item_list',
+            params: [
+                'item_list_id' => 'online_puja',
+                'item_list_name' => 'Haridwar Online Puja & Vedic Rituals',
+                'items' => [
+                    [
+                        'item_id' => $this->catalogHelper->pujaPackageContentId(5100),
+                        'item_name' => 'Vedic Sacred Puja Package 1',
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Online Puja',
+                        'price' => 5100.00,
+                        'quantity' => 1,
+                        'index' => 0,
+                    ],
+                    [
+                        'item_id' => $this->catalogHelper->pujaPackageContentId(11000),
+                        'item_name' => 'Maha Rudrabhishek & Vedic Puja Package 2',
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Online Puja',
+                        'price' => 11000.00,
+                        'quantity' => 1,
+                        'index' => 1,
+                    ],
+                ],
             ],
             request: $request,
             user: $request->user()
@@ -132,6 +167,33 @@ class PageController extends Controller
             skipBrowser: true
         );
 
+        $googleEvent = $this->googleDispatcher->dispatchBrowser(
+            eventName: 'begin_checkout',
+            params: [
+                'currency' => GoogleEcommerceHelper::CURRENCY,
+                'value' => round($amount, 2),
+                'items' => [
+                    [
+                        'item_id' => $contentId,
+                        'item_name' => $packageName,
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Online Puja',
+                        'price' => round($amount, 2),
+                        'quantity' => 1,
+                    ],
+                ],
+            ],
+            rawUserData: [
+                'full_name' => $validated['devotee_name'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['phone'] ?? null,
+            ],
+            request: $request,
+            user: $request->user(),
+            adsKey: 'begin_checkout',
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -146,6 +208,7 @@ class PageController extends Controller
             ],
             'is_mock' => $order['is_mock'] ?? false,
             'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
+            'google_event' => $this->googleConfig->shouldTrackStorefrontUser($request->user(), $request) ? $googleEvent : null,
         ]);
     }
 
@@ -230,20 +293,32 @@ class PageController extends Controller
             ...$attributionFields,
         ]);
 
+        $pujaUserData = [
+            'full_name' => $validated['devotee_name'],
+            'email' => $validated['email'] ?? null,
+            'phone' => $validated['phone'],
+            'city' => $validated['city'],
+            'state' => $validated['state'],
+            'postal_code' => $validated['pincode'],
+            'country' => 'in',
+            'external_id' => 'hb_puja_'.$inquiry->id,
+        ];
+
         $this->metaDispatcher->trackOnlinePujaBooking(
             inquiry: $inquiry,
             packageName: $validated['package'],
             amount: $amount,
-            rawUserData: [
-                'full_name' => $validated['devotee_name'],
-                'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'],
-                'city' => $validated['city'],
-                'state' => $validated['state'],
-                'postal_code' => $validated['pincode'],
-                'country' => 'in',
-                'external_id' => 'hb_puja_'.$inquiry->id,
-            ],
+            rawUserData: $pujaUserData,
+            trackPurchase: $paymentStatus === 'paid',
+            request: $request,
+            flashToBrowser: true
+        );
+
+        $this->googleDispatcher->trackOnlinePujaBooking(
+            inquiry: $inquiry,
+            packageName: $validated['package'],
+            amount: $amount,
+            rawUserData: $pujaUserData,
             trackPurchase: $paymentStatus === 'paid',
             request: $request,
             flashToBrowser: true
@@ -284,6 +359,7 @@ class PageController extends Controller
         ]);
 
         $this->metaDispatcher->trackContactInquiry($inquiry, $request, flashToBrowser: true);
+        $this->googleDispatcher->trackContactInquiry($inquiry, $request, flashToBrowser: true);
 
         return back()->with('success', 'Jai Gange! Your message has been received. Our sewa team will respond within 24 hours.');
     }

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WaterCollectionLead;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +17,9 @@ class WaterCollectionLeadController extends Controller
 {
     public function __construct(
         protected MetaConfigService $metaConfig,
-        protected MetaEventDispatcher $metaDispatcher
+        protected MetaEventDispatcher $metaDispatcher,
+        protected GoogleConfigService $googleConfig,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -100,6 +104,18 @@ class WaterCollectionLeadController extends Controller
             && $this->metaConfig->getCodPurchaseTrigger() === 'on_delivered'
             && in_array($validated['status'], ['collected', 'delivered'], true)) {
             $this->metaDispatcher->trackWaterCollection(
+                lead: $lead->fresh(),
+                trackPurchase: true,
+                request: $request,
+                flashToBrowser: false,
+                serverOnly: true
+            );
+        }
+
+        if ($lead->payment_method === 'cod'
+            && $this->googleConfig->getCodPurchaseTrigger() === 'on_delivered'
+            && in_array($validated['status'], ['collected', 'delivered'], true)) {
+            $this->googleDispatcher->trackWaterCollection(
                 lead: $lead->fresh(),
                 trackPurchase: true,
                 request: $request,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Auth\Events\Registered;
@@ -20,7 +21,8 @@ class RegisteredUserController extends Controller
 {
     public function __construct(
         protected MetaEventDispatcher $metaDispatcher,
-        protected MetaAttributionService $metaAttribution
+        protected MetaAttributionService $metaAttribution,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -61,6 +63,7 @@ class RegisteredUserController extends Controller
         Auth::login($user);
 
         $this->metaDispatcher->trackRegistration($user, 'email', $request, flashToBrowser: true);
+        $this->googleDispatcher->trackRegistration($user, 'email', $request, flashToBrowser: true);
 
         return redirect(route('dashboard', absolute: false));
     }

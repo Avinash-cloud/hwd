@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\SiteSetting;
 use App\Models\WaterCollectionLead;
 use App\Models\WaterCollectionPackage;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -23,7 +26,9 @@ class WaterCollectionController extends Controller
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaProductCatalogHelper $catalogHelper,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     /**
@@ -54,6 +59,27 @@ class WaterCollectionController extends Controller
             request: $request,
             user: $request->user()
         );
+
+        if ($packages->isNotEmpty()) {
+            $this->googleDispatcher->dispatchBrowser(
+                eventName: 'view_item_list',
+                params: [
+                    'item_list_id' => 'water_collection',
+                    'item_list_name' => 'Haridwar Kumbh Water Collection Service',
+                    'items' => $packages->values()->map(fn (WaterCollectionPackage $p, int $idx): array => [
+                        'item_id' => $this->catalogHelper->waterPackageContentId($p->id),
+                        'item_name' => $p->name,
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Kumbh Water Collection',
+                        'price' => round((float) $p->price, 2),
+                        'quantity' => 1,
+                        'index' => $idx,
+                    ])->all(),
+                ],
+                request: $request,
+                user: $request->user()
+            );
+        }
 
         return view('pages.water-collection', compact('packages', 'supportPhone', 'supportEmail', 'razorpayKeyId'));
     }
@@ -112,6 +138,33 @@ class WaterCollectionController extends Controller
             skipBrowser: true
         );
 
+        $googleEvent = $this->googleDispatcher->dispatchBrowser(
+            eventName: 'begin_checkout',
+            params: [
+                'currency' => GoogleEcommerceHelper::CURRENCY,
+                'value' => round($totalAmount, 2),
+                'items' => [
+                    [
+                        'item_id' => $contentId,
+                        'item_name' => $package->name,
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Kumbh Water Collection',
+                        'price' => round((float) $package->price, 2),
+                        'quantity' => $quantity,
+                    ],
+                ],
+            ],
+            rawUserData: [
+                'full_name' => $validated['name'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'phone' => $validated['mobile'] ?? null,
+            ],
+            request: $request,
+            user: $request->user(),
+            adsKey: 'begin_checkout',
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -126,6 +179,7 @@ class WaterCollectionController extends Controller
             ],
             'is_mock' => $order['is_mock'] ?? false,
             'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
+            'google_event' => $this->googleConfig->shouldTrackStorefrontUser($request->user(), $request) ? $googleEvent : null,
         ]);
     }
 
@@ -225,6 +279,17 @@ class WaterCollectionController extends Controller
             trackPurchase: $shouldTrackPurchase,
             request: $request,
             flashToBrowser: ! $isJsonRequest
+        );
+
+        $shouldTrackGooglePurchase = $paymentStatus === 'paid'
+            || ($paymentMethod === 'cod' && $this->googleConfig->getCodPurchaseTrigger() === 'on_order_placed');
+
+        $this->googleDispatcher->trackWaterCollection(
+            lead: $lead,
+            trackPurchase: $shouldTrackGooglePurchase,
+            request: $request,
+            flashToBrowser: ! $isJsonRequest,
+            serverOnly: $isJsonRequest
         );
 
         if ($isJsonRequest) {

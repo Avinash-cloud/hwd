@@ -128,6 +128,23 @@
                 }
                 window.HaridwarMeta.trackDual('ViewContent', payload, 'pdp_var');
             }
+
+            if (window.HaridwarGoogle && this.activeVariant) {
+                const variantPrice = this.isInStock ? Number(this.activeVariant.price || 0) : 0;
+                window.HaridwarGoogle.track('view_item', {
+                    currency: 'INR',
+                    value: variantPrice,
+                    items: [{
+                        item_id: `HB-VAR-${this.activeVariant.id}`,
+                        item_name: @js($product->name),
+                        item_variant: this.activeVariant.name,
+                        item_brand: 'Haridwar Bliss',
+                        item_category: @js($product->category?->name ?? 'Sacred Items'),
+                        price: variantPrice,
+                        quantity: 1,
+                    }],
+                });
+            }
         },
 
         setMainImage(url, index) {
@@ -182,6 +199,9 @@
                 if (data && data.success) {
                     if (data.meta_event && window.HaridwarMeta) {
                         window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
+                    if (data.google_event && window.HaridwarGoogle) {
+                        window.HaridwarGoogle.trackServerPrepared(data.google_event);
                     }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     if (redirectCheckout) {

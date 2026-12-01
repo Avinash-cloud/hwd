@@ -374,6 +374,12 @@
                         content_category: 'Bulk Inquiry',
                     }, 'bulk_open');
                 }
+                if (window.HaridwarGoogle) {
+                    window.HaridwarGoogle.track('bulk_inquiry_open', {
+                        item_id: this.form.productId ? `HB-PROD-${this.form.productId}` : null,
+                        item_category: 'Bulk Inquiry',
+                    });
+                }
             },
 
             closeModal() {
@@ -442,6 +448,9 @@
 
                     if (data.meta_event && window.HaridwarMeta) {
                         window.HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
+                    if (data.google_event && window.HaridwarGoogle) {
+                        window.HaridwarGoogle.trackServerPrepared(data.google_event);
                     }
 
                     this.submitted = true;

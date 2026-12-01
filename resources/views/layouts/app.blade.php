@@ -24,6 +24,7 @@
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <x-meta-pixel />
+    <x-google-analytics />
     <style>
         [x-cloak] {
             display: none !important;
@@ -33,6 +34,11 @@
 
 <body
     class="font-sans text-white antialiased min-h-full flex flex-col selection:bg-[#881337] selection:text-white overflow-x-hidden w-full max-w-full">
+    @inject('googleTrackingConfig', 'App\Services\Google\GoogleConfigService')
+    @if ($googleTrackingConfig->isBrowserEnabled(auth()->user(), request()) && $googleTrackingConfig->isGtmTagId())
+        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ urlencode($googleTrackingConfig->getPrimaryScriptTagId()) }}"
+        height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    @endif
     @include('layouts.navigation')
 
     <!-- Flash Messages -->

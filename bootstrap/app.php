@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CaptureGoogleAttribution;
 use App\Http\Middleware\CaptureMetaAttribution;
 use App\Http\Middleware\CheckAdminPermission;
 use App\Http\Middleware\EnsureUserHasMembership;
@@ -23,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: [
             '_fbp',
             '_fbc',
+            '_ga',
+            'hb_gclid',
             'hb_cookie_consent',
         ]);
 
@@ -32,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             CaptureMetaAttribution::class,
+            CaptureGoogleAttribution::class,
         ]);
 
         $middleware->alias([

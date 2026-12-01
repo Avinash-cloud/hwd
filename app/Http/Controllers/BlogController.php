@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Blog;
 use App\Models\Product;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -11,7 +12,8 @@ use Illuminate\View\View;
 class BlogController extends Controller
 {
     public function __construct(
-        protected MetaEventDispatcher $metaDispatcher
+        protected MetaEventDispatcher $metaDispatcher,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -71,6 +73,18 @@ class BlogController extends Controller
             request: $request,
             user: $request->user(),
             trackable: $blog
+        );
+
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'view_article',
+            params: [
+                'content_type' => 'article',
+                'content_id' => 'HB-BLOG-'.$blog->id,
+                'article_title' => $blog->title,
+                'article_category' => $blog->category ?: 'Spiritual Wisdom',
+            ],
+            request: $request,
+            user: $request->user()
         );
 
         // Fetch related articles from same category

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\BulkOrderInquiry;
 use App\Models\Product;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -17,7 +19,9 @@ class BulkOrderInquiryController extends Controller
     public function __construct(
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     /**
@@ -63,6 +67,7 @@ class BulkOrderInquiryController extends Controller
         ]);
 
         $metaEvent = $this->metaDispatcher->trackBulkInquiry($inquiry, $request);
+        $googleEvent = $this->googleDispatcher->trackBulkInquiry($inquiry, $request);
 
         if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
             return response()->json([
@@ -70,6 +75,7 @@ class BulkOrderInquiryController extends Controller
                 'message' => 'Thank you for your bulk inquiry! Our team will contact you shortly on WhatsApp / Phone with customized wholesale pricing.',
                 'inquiry_id' => $inquiry->id,
                 'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
+                'google_event' => $this->googleConfig->shouldTrackStorefrontUser($request->user(), $request) ? $googleEvent : null,
             ], 201);
         }
 

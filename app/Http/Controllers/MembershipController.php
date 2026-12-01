@@ -12,6 +12,9 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Models\SubscriptionLog;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -31,7 +34,9 @@ class MembershipController extends Controller
         protected SubscriptionOrderService $subscriptionOrderService,
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     /**
@@ -60,6 +65,26 @@ class MembershipController extends Controller
                 'content_name' => 'Blu Bliss 5-Year Sacred Membership',
                 'value' => round($membershipFee, 2),
                 'currency' => MetaProductCatalogHelper::CURRENCY,
+            ],
+            request: $request,
+            user: $user
+        );
+
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'view_item',
+            params: [
+                'currency' => GoogleEcommerceHelper::CURRENCY,
+                'value' => round($membershipFee, 2),
+                'items' => [
+                    [
+                        'item_id' => MetaProductCatalogHelper::MEMBERSHIP_CONTENT_ID,
+                        'item_name' => 'Blu Bliss 5-Year Sacred Membership',
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Membership',
+                        'price' => round($membershipFee, 2),
+                        'quantity' => 1,
+                    ],
+                ],
             ],
             request: $request,
             user: $user
@@ -144,6 +169,28 @@ class MembershipController extends Controller
             skipBrowser: true
         );
 
+        $googleEvent = $this->googleDispatcher->dispatchBrowser(
+            eventName: 'begin_checkout',
+            params: [
+                'currency' => GoogleEcommerceHelper::CURRENCY,
+                'value' => round($fee, 2),
+                'items' => [
+                    [
+                        'item_id' => MetaProductCatalogHelper::MEMBERSHIP_CONTENT_ID,
+                        'item_name' => 'Blu Bliss 5-Year Sacred Membership',
+                        'item_brand' => GoogleEcommerceHelper::BRAND,
+                        'item_category' => 'Membership',
+                        'price' => round($fee, 2),
+                        'quantity' => 1,
+                    ],
+                ],
+            ],
+            request: $request,
+            user: $user,
+            adsKey: 'begin_checkout',
+            skipBrowser: true
+        );
+
         return response()->json([
             'subscription_id' => $sub['id'],
             'order_id' => $order['id'],
@@ -162,6 +209,7 @@ class MembershipController extends Controller
             ],
             'is_mock' => $sub['is_mock'] ?? false,
             'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
+            'google_event' => $this->googleConfig->shouldTrackStorefrontUser($user, $request) ? $googleEvent : null,
         ]);
     }
 
@@ -381,8 +429,16 @@ class MembershipController extends Controller
         // 6. Auto-book shipment and send confirmation email for Month 1
         $this->subscriptionOrderService->bookShipmentAndNotify($order, $subRecord);
 
-        // 7. Meta Pixel & Conversions API Subscribe + Purchase tracking
+        // 7. Meta Pixel & Google Ads/GA4 Subscribe + Purchase tracking
         $this->metaDispatcher->trackMembershipActivation(
+            membership: $membership,
+            user: $user,
+            monthlyDebit: $monthlyDebit,
+            request: $request,
+            includePurchase: true,
+            flashToBrowser: true
+        );
+        $this->googleDispatcher->trackMembershipActivation(
             membership: $membership,
             user: $user,
             monthlyDebit: $monthlyDebit,
@@ -638,10 +694,19 @@ class MembershipController extends Controller
             if ($order) {
                 $this->subscriptionOrderService->bookShipmentAndNotify($order, $subRecord);
                 $this->metaDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
+                $this->googleDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
             }
         }
 
         $this->metaDispatcher->trackMembershipActivation(
+            membership: $membership,
+            user: $user,
+            monthlyDebit: $monthlyDebit,
+            request: $request,
+            includePurchase: false,
+            flashToBrowser: true
+        );
+        $this->googleDispatcher->trackMembershipActivation(
             membership: $membership,
             user: $user,
             monthlyDebit: $monthlyDebit,

@@ -79,4 +79,27 @@ return [
         'debug_logging' => filter_var(env('META_DEBUG_LOGGING', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    'google_tracking' => [
+        'enabled' => filter_var(env('GOOGLE_TRACKING_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'tag_id' => env('GOOGLE_TAG_ID'),
+        'ga4_measurement_id' => env('GOOGLE_GA4_MEASUREMENT_ID'),
+        'ga4_api_secret' => env('GOOGLE_GA4_API_SECRET'),
+        'ads_conversion_id' => env('GOOGLE_ADS_CONVERSION_ID'),
+        'ads_labels' => [
+            'purchase' => env('GOOGLE_ADS_PURCHASE_LABEL'),
+            'begin_checkout' => env('GOOGLE_ADS_BEGIN_CHECKOUT_LABEL'),
+            'add_to_cart' => env('GOOGLE_ADS_ADD_TO_CART_LABEL'),
+            'generate_lead' => env('GOOGLE_ADS_LEAD_LABEL'),
+            'sign_up' => env('GOOGLE_ADS_SIGNUP_LABEL'),
+            'subscribe' => env('GOOGLE_ADS_SUBSCRIBE_LABEL'),
+            'contact' => env('GOOGLE_ADS_CONTACT_LABEL'),
+        ],
+        'enhanced_conversions_enabled' => filter_var(env('GOOGLE_ENHANCED_CONVERSIONS_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'exclude_admins' => filter_var(env('GOOGLE_EXCLUDE_ADMINS', true), FILTER_VALIDATE_BOOLEAN),
+        'cod_purchase_trigger' => env('GOOGLE_COD_PURCHASE_TRIGGER', 'on_order_placed'),
+        'consent_banner_enabled' => filter_var(env('GOOGLE_CONSENT_BANNER_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'queue_connection' => env('GOOGLE_QUEUE_CONNECTION'),
+        'debug_logging' => filter_var(env('GOOGLE_TRACKING_DEBUG_LOGGING', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];

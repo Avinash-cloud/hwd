@@ -10,6 +10,9 @@ use App\Models\OrderItem;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -36,7 +39,10 @@ class CheckoutController extends Controller
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaProductCatalogHelper $catalogHelper,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleEcommerceHelper $googleEcommerce,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     /**
@@ -78,6 +84,14 @@ class CheckoutController extends Controller
             user: $user
         );
 
+        $this->googleDispatcher->dispatchBrowser(
+            eventName: 'begin_checkout',
+            params: $this->googleEcommerce->buildCartData($cartDetails),
+            request: $request,
+            user: $user,
+            adsKey: 'begin_checkout'
+        );
+
         return view('checkout.index', compact('cartDetails', 'user', 'addresses', 'defaultAddress', 'guestCheckoutEnabled', 'razorpayKeyId'));
     }
 
@@ -111,6 +125,16 @@ class CheckoutController extends Controller
             skipBrowser: true
         );
 
+        $googlePaymentData = $this->googleEcommerce->buildCartData($cartDetails);
+        $googlePaymentData['payment_type'] = 'razorpay';
+        $googleEvent = $this->googleDispatcher->dispatchBrowser(
+            eventName: 'add_payment_info',
+            params: $googlePaymentData,
+            request: $request,
+            user: $user,
+            skipBrowser: true
+        );
+
         return response()->json([
             'order_id' => $order['id'],
             'amount' => $order['amount'],
@@ -125,6 +149,7 @@ class CheckoutController extends Controller
             ],
             'is_mock' => $order['is_mock'] ?? false,
             'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
+            'google_event' => $this->googleConfig->shouldTrackStorefrontUser($user, $request) ? $googleEvent : null,
         ]);
     }
 
@@ -215,6 +240,7 @@ class CheckoutController extends Controller
                 Auth::login($newUser);
                 $user = $newUser;
                 $this->metaDispatcher->trackRegistration($newUser, 'checkout', $request, flashToBrowser: true);
+                $this->googleDispatcher->trackRegistration($newUser, 'checkout', $request, flashToBrowser: true);
 
                 Address::create([
                     'user_id' => $user->id,
@@ -354,7 +380,7 @@ class CheckoutController extends Controller
         // Store session authorization for guest to view their order confirmation page
         session()->put('guest_order_access_'.$order->order_number, true);
 
-        // Meta Pixel + Conversions API Purchase & COD AddPaymentInfo tracking
+        // Meta Pixel + Conversions API & Google Ads/GA4 Purchase & COD AddPaymentInfo tracking
         if ($paymentMethod === 'cod') {
             $codPaymentData = $this->catalogHelper->buildOrderData($order);
             $codPaymentData['payment_type'] = 'cod';
@@ -366,10 +392,24 @@ class CheckoutController extends Controller
                 trackable: $order,
                 flashToBrowser: true
             );
+
+            $googleCodData = $this->googleEcommerce->buildOrderData($order);
+            $googleCodData['payment_type'] = 'cod';
+            $this->googleDispatcher->dispatchBrowser(
+                eventName: 'add_payment_info',
+                params: $googleCodData,
+                request: $request,
+                user: $user,
+                flashToBrowser: true
+            );
         }
 
         if ($paymentStatus === 'paid' || $this->metaConfig->getCodPurchaseTrigger() === 'on_order_placed') {
             $this->metaDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
+        }
+
+        if ($paymentStatus === 'paid' || $this->googleConfig->getCodPurchaseTrigger() === 'on_order_placed') {
+            $this->googleDispatcher->trackOrderPurchase($order, $request, flashToBrowser: true);
         }
 
         // Clear cart

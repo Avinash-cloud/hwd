@@ -6,6 +6,9 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SiteSetting;
 use App\Services\CartService;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEcommerceHelper;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\Meta\MetaProductCatalogHelper;
@@ -20,7 +23,10 @@ class CartController extends Controller
         protected CartService $cartService,
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaProductCatalogHelper $catalogHelper,
-        protected MetaConfigService $metaConfig
+        protected MetaConfigService $metaConfig,
+        protected GoogleEventDispatcher $googleDispatcher,
+        protected GoogleEcommerceHelper $googleEcommerce,
+        protected GoogleConfigService $googleConfig
     ) {}
 
     /**
@@ -39,6 +45,12 @@ class CartController extends Controller
                 request: $request,
                 user: $user,
                 isCustom: true
+            );
+            $this->googleDispatcher->dispatchBrowser(
+                eventName: 'view_cart',
+                params: $this->googleEcommerce->buildCartData($cartDetails),
+                request: $request,
+                user: $user
             );
         }
 
@@ -185,12 +197,28 @@ class CartController extends Controller
             skipBrowser: $isAjax
         );
 
+        $googleItem = $this->googleEcommerce->productItem($product, $selectedVariant, $quantity, $effectiveUnitPrice);
+        $googleEvent = $this->googleDispatcher->dispatchBrowser(
+            eventName: 'add_to_cart',
+            params: [
+                'currency' => GoogleEcommerceHelper::CURRENCY,
+                'value' => round($effectiveUnitPrice * $quantity, 2),
+                'items' => [$googleItem],
+            ],
+            request: $request,
+            user: $user,
+            flashToBrowser: ! $isAjax,
+            adsKey: 'add_to_cart',
+            skipBrowser: $isAjax
+        );
+
         if ($isAjax) {
             return response()->json([
                 'success' => true,
                 'message' => "{$productLabel} added to your cart.",
                 'cart' => $this->cartService->getDetails($user),
                 'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($user, $request) ? $metaEvent : null,
+                'google_event' => $this->googleConfig->shouldTrackStorefrontUser($user, $request) ? $googleEvent : null,
             ]);
         }
 
@@ -260,6 +288,7 @@ class CartController extends Controller
         $cartDetails = $this->cartService->getDetails($request->user());
         $isAjax = $request->expectsJson() || $request->ajax();
         $metaEvent = null;
+        $googleEvent = null;
 
         if ($result['success']) {
             $couponData = $this->catalogHelper->buildCartData($cartDetails);
@@ -272,6 +301,14 @@ class CartController extends Controller
                 isCustom: true,
                 skipBrowser: $isAjax
             );
+            $googleEvent = $this->googleDispatcher->dispatchBrowser(
+                eventName: 'apply_coupon',
+                params: $this->googleEcommerce->buildCartData($cartDetails),
+                request: $request,
+                user: $request->user(),
+                flashToBrowser: ! $isAjax,
+                skipBrowser: $isAjax
+            );
         }
 
         if ($isAjax) {
@@ -280,6 +317,7 @@ class CartController extends Controller
                 'message' => $result['message'],
                 'cart' => $cartDetails,
                 'meta_event' => ($result['success'] && $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request)) ? $metaEvent : null,
+                'google_event' => ($result['success'] && $this->googleConfig->shouldTrackStorefrontUser($request->user(), $request)) ? $googleEvent : null,
             ], $result['success'] ? 200 : 422);
         }
 

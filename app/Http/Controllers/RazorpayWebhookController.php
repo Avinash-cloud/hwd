@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MembershipSubscription;
 use App\Models\SubscriptionLog;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
@@ -17,7 +18,8 @@ class RazorpayWebhookController extends Controller
     public function __construct(
         protected RazorpayService $razorpayService,
         protected SubscriptionOrderService $orderService,
-        protected MetaEventDispatcher $metaDispatcher
+        protected MetaEventDispatcher $metaDispatcher,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -122,6 +124,7 @@ class RazorpayWebhookController extends Controller
         if ($order) {
             $this->orderService->bookShipmentAndNotify($order, $subscription);
             $this->metaDispatcher->trackRecurringSubscriptionOrder($order);
+            $this->googleDispatcher->trackRecurringSubscriptionOrder($order);
         }
     }
 

@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import HaridwarMeta from './meta-pixel';
+import HaridwarGoogle from './google-tracking';
 
 window.Alpine = Alpine;
 
@@ -34,6 +35,9 @@ window.productCard = function(productId, variantId = null) {
                 if (data && data.success) {
                     if (data.meta_event) {
                         HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
+                    if (data.google_event) {
+                        HaridwarGoogle.trackServerPrepared(data.google_event);
                     }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     window.dispatchEvent(new CustomEvent('open-cart-drawer'));
@@ -81,6 +85,9 @@ window.navigationComponent = function() {
                             return item.variant_id ? `HB-VAR-${item.variant_id}` : `HB-PROD-${item.id}`;
                         }),
                     }, 'srch');
+                    HaridwarGoogle.track('search', {
+                        search_term: trimmed,
+                    });
                 }
             })
             .catch(() => {
@@ -251,6 +258,9 @@ window.pdpManager = function(productId, initialImage) {
                 if (data && data.success) {
                     if (data.meta_event) {
                         HaridwarMeta.trackServerPrepared(data.meta_event);
+                    }
+                    if (data.google_event) {
+                        HaridwarGoogle.trackServerPrepared(data.google_event);
                     }
                     window.dispatchEvent(new CustomEvent('cart-updated'));
                     if (redirectCheckout) {

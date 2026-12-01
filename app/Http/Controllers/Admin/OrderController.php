@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Batch;
 use App\Models\Order;
+use App\Services\Google\GoogleConfigService;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\InventoryService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
@@ -23,7 +25,9 @@ class OrderController extends Controller
         protected NimbusPostService $nimbusPostService,
         protected OrderMailService $orderMailService,
         protected MetaConfigService $metaConfig,
-        protected MetaEventDispatcher $metaDispatcher
+        protected MetaEventDispatcher $metaDispatcher,
+        protected GoogleConfigService $googleConfig,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     public function index(Request $request): View
@@ -137,6 +141,15 @@ class OrderController extends Controller
                     flashToBrowser: false,
                     forceServerOnly: true,
                     actionSource: 'other'
+                );
+            }
+
+            if ($order->payment_method === 'cod' && $this->googleConfig->getCodPurchaseTrigger() === 'on_delivered') {
+                $this->googleDispatcher->trackOrderPurchase(
+                    order: $order->fresh(),
+                    request: $request,
+                    flashToBrowser: false,
+                    forceServerOnly: true
                 );
             }
         } elseif ($newStatus === 'cancelled' && $previousStatus !== 'cancelled') {

@@ -88,6 +88,9 @@
                         if (data.meta_event && window.HaridwarMeta) {
                             window.HaridwarMeta.trackServerPrepared(data.meta_event);
                         }
+                        if (data.google_event && window.HaridwarGoogle) {
+                            window.HaridwarGoogle.trackServerPrepared(data.google_event);
+                        }
                         if (data.is_mock || typeof Razorpay === 'undefined') {
                             this.pujaPaymentId = 'pay_PUJA_' + Math.random().toString(36).substring(2, 10).toUpperCase();
                             this.pujaOrderId = data.order_id || 'order_mock';

@@ -205,6 +205,9 @@ if (typeof window.productCard === 'undefined') {
                         if (data.meta_event && window.HaridwarMeta) {
                             window.HaridwarMeta.trackServerPrepared(data.meta_event);
                         }
+                        if (data.google_event && window.HaridwarGoogle) {
+                            window.HaridwarGoogle.trackServerPrepared(data.google_event);
+                        }
                         window.dispatchEvent(new CustomEvent('cart-updated'));
                         window.dispatchEvent(new CustomEvent('open-cart-drawer'));
                     }

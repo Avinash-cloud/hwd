@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SiteSetting;
+use App\Services\Google\GoogleBrowserEventBag;
 use App\Services\Meta\MetaBrowserEventBag;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -20,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(MetaBrowserEventBag::class, fn (): MetaBrowserEventBag => new MetaBrowserEventBag);
+        $this->app->scoped(GoogleBrowserEventBag::class, fn (): GoogleBrowserEventBag => new GoogleBrowserEventBag);
     }
 
     /**

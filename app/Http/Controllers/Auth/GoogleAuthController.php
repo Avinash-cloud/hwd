@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaEventDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,8 @@ class GoogleAuthController extends Controller
 {
     public function __construct(
         protected MetaEventDispatcher $metaDispatcher,
-        protected MetaAttributionService $metaAttribution
+        protected MetaAttributionService $metaAttribution,
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     /**
@@ -91,6 +93,7 @@ class GoogleAuthController extends Controller
 
         if ($isNewUser) {
             $this->metaDispatcher->trackRegistration($user, 'google', $request, flashToBrowser: true);
+            $this->googleDispatcher->trackRegistration($user, 'google', $request, flashToBrowser: true);
         }
 
         return redirect()->intended(route('dashboard'))->with(
