@@ -29,6 +29,7 @@ class PaymentDeliveryPolicyTest extends TestCase
         $response->assertSee('₹699');
         $response->assertSee('₹149');
         $response->assertSee('24 to 48 hours');
+        $response->assertSee('5 to 7 business days');
         $response->assertSee('3 to 5 working days');
         $response->assertSee('15 days prior');
         $response->assertSee('Haridwar District Court, Uttarakhand');

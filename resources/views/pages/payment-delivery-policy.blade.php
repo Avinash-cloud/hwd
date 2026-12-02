@@ -141,7 +141,7 @@
                 <li>
                     <strong>Dispatch &amp; Delivery Timelines:</strong>
                     <ul class="list-disc pl-5 mt-2 space-y-1.5 text-slate-600">
-                        <li><strong>Catalog &amp; Monthly Membership Orders:</strong> Orders are typically processed and booked on NimbusPost with an Air Waybill (AWB) within <strong>24 to 48 hours</strong> (1 to 2 working days) of payment confirmation. Standard Pan-India delivery takes <strong>3 to 5 working days</strong>, while remote, hilly, or North-Eastern PIN codes may take <strong>5 to 7 working days</strong>.</li>
+                        <li><strong>Catalog &amp; Monthly Membership Orders:</strong> Orders are typically processed and booked on NimbusPost with an Air Waybill (AWB) within <strong>24 to 48 hours</strong> (1 to 2 working days) of payment confirmation. Standard Pan-India delivery takes <strong>5 to 7 business days</strong> across serviceable PIN codes (remote, hilly, or North-Eastern PIN codes may experience slight courier transit variations).</li>
                         <li><strong>Haridwar Ghat E-Puja Prasad / Gangajal Dispatch:</strong> For E-Puja packages that include sacred Prasad or Gangajal, dispatch via NimbusPost is initiated within <strong>3 to 5 working days</strong> after ritual completion.</li>
                     </ul>
                 </li>
