@@ -272,9 +272,9 @@ class GoogleEventDispatcher
 
         $item = [
             'item_id' => $contentId,
-            'item_name' => $lead->package_name ?? 'Haridwar Kumbh Water Collection',
+            'item_name' => $lead->package_name ?? 'Haridwar Kumbh 2027 Ganga Jal Collection',
             'item_brand' => GoogleEcommerceHelper::BRAND,
-            'item_category' => 'Kumbh Water Collection',
+            'item_category' => 'Ganga Jal Collection',
             'price' => $unitPrice,
             'quantity' => $quantity,
         ];

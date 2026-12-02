@@ -4,26 +4,18 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\WaterCollectionLead;
-use App\Services\Google\GoogleConfigService;
-use App\Services\Google\GoogleEventDispatcher;
-use App\Services\Meta\MetaConfigService;
-use App\Services\Meta\MetaEventDispatcher;
+use App\Services\ExcelExportService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WaterCollectionLeadController extends Controller
 {
-    public function __construct(
-        protected MetaConfigService $metaConfig,
-        protected MetaEventDispatcher $metaDispatcher,
-        protected GoogleConfigService $googleConfig,
-        protected GoogleEventDispatcher $googleDispatcher
-    ) {}
-
     /**
-     * Display a listing of Kumbh water collection leads.
+     * Display a listing of Kumbh 2027 Ganga Jal collection leads.
      */
     public function index(Request $request): View
     {
@@ -42,27 +34,7 @@ class WaterCollectionLeadController extends Controller
             return view('admin.water-leads.index', compact('leads', 'counts'));
         }
 
-        $query = WaterCollectionLead::with('package')->latest();
-
-        if ($status = $request->get('status')) {
-            $query->where('status', $status);
-        }
-
-        if ($search = $request->get('search')) {
-            $query->where(function ($q) use ($search): void {
-                $q->where('lead_number', 'like', "%{$search}%")
-                    ->orWhere('name', 'like', "%{$search}%")
-                    ->orWhere('mobile', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('hotel_or_dharamshala', 'like', "%{$search}%")
-                    ->orWhere('delivery_address', 'like', "%{$search}%")
-                    ->orWhere('delivery_city', 'like', "%{$search}%")
-                    ->orWhere('delivery_state', 'like', "%{$search}%")
-                    ->orWhere('delivery_pincode', 'like', "%{$search}%");
-            });
-        }
-
-        $leads = $query->paginate(15)->withQueryString();
+        $leads = $this->buildFilteredQuery($request)->paginate(15)->withQueryString();
 
         $counts = [
             'total' => WaterCollectionLead::count(),
@@ -75,6 +47,104 @@ class WaterCollectionLeadController extends Controller
         ];
 
         return view('admin.water-leads.index', compact('leads', 'counts'));
+    }
+
+    /**
+     * Export filtered Ganga Jal collection leads as an Excel (.xlsx) workbook.
+     */
+    public function export(Request $request, ExcelExportService $excel): StreamedResponse
+    {
+        $headers = [
+            'Lead Reference #',
+            'Submitted At',
+            'Status',
+            'Devotee Name',
+            'Mobile / WhatsApp',
+            'Email',
+            'Haridwar Pickup Point (Hotel / Dharamshala)',
+            'Room / Landmark',
+            'Scheduled Pickup Date',
+            'Package Name',
+            'Water Quantity',
+            'Containers Qty',
+            'Unit Price (INR)',
+            'Estimated Total (INR)',
+            'Delivery Address',
+            'City',
+            'State',
+            'PIN Code',
+            'Devotee Notes / Gotra',
+            'Admin Notes',
+        ];
+
+        $rows = [];
+        if (WaterCollectionLead::hasTable()) {
+            $leads = $this->buildFilteredQuery($request)->get();
+
+            foreach ($leads as $lead) {
+                $rows[] = [
+                    $lead->lead_number,
+                    $lead->created_at?->format('Y-m-d H:i') ?? '',
+                    ucfirst((string) $lead->status),
+                    $lead->name,
+                    $lead->mobile,
+                    $lead->email ?? '',
+                    $lead->hotel_or_dharamshala,
+                    $lead->pickup_room_or_landmark ?? '',
+                    $lead->pickup_date?->format('Y-m-d') ?? '',
+                    $lead->package_name,
+                    $lead->water_quantity,
+                    (int) $lead->quantity_count,
+                    round((float) $lead->unit_price, 2),
+                    round((float) $lead->total_price, 2),
+                    $lead->delivery_address,
+                    $lead->delivery_city ?? '',
+                    $lead->delivery_state ?? '',
+                    $lead->delivery_pincode ?? '',
+                    $lead->notes ?? '',
+                    $lead->admin_notes ?? '',
+                ];
+            }
+        }
+
+        $filename = 'kumbh-2027-ganga-jal-leads-'.now()->format('Ymd-His').'.xlsx';
+
+        return $excel->downloadXlsx(
+            filename: $filename,
+            sheetTitle: 'Ganga Jal Leads',
+            headers: $headers,
+            rows: $rows
+        );
+    }
+
+    /**
+     * Build filtered query shared between index listing and Excel export.
+     *
+     * @return Builder<WaterCollectionLead>
+     */
+    protected function buildFilteredQuery(Request $request): Builder
+    {
+        $query = WaterCollectionLead::with('package')->latest();
+
+        if ($status = $request->get('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($search = $request->get('search')) {
+            $query->where(function (Builder $q) use ($search): void {
+                $q->where('lead_number', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
+                    ->orWhere('mobile', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('hotel_or_dharamshala', 'like', "%{$search}%")
+                    ->orWhere('delivery_address', 'like', "%{$search}%")
+                    ->orWhere('delivery_city', 'like', "%{$search}%")
+                    ->orWhere('delivery_state', 'like', "%{$search}%")
+                    ->orWhere('delivery_pincode', 'like', "%{$search}%");
+            });
+        }
+
+        return $query;
     }
 
     /**
@@ -99,30 +169,6 @@ class WaterCollectionLeadController extends Controller
         ]);
 
         $lead->update($validated);
-
-        if ($lead->payment_method === 'cod'
-            && $this->metaConfig->getCodPurchaseTrigger() === 'on_delivered'
-            && in_array($validated['status'], ['collected', 'delivered'], true)) {
-            $this->metaDispatcher->trackWaterCollection(
-                lead: $lead->fresh(),
-                trackPurchase: true,
-                request: $request,
-                flashToBrowser: false,
-                serverOnly: true
-            );
-        }
-
-        if ($lead->payment_method === 'cod'
-            && $this->googleConfig->getCodPurchaseTrigger() === 'on_delivered'
-            && in_array($validated['status'], ['collected', 'delivered'], true)) {
-            $this->googleDispatcher->trackWaterCollection(
-                lead: $lead->fresh(),
-                trackPurchase: true,
-                request: $request,
-                flashToBrowser: false,
-                serverOnly: true
-            );
-        }
 
         return back()->with('success', "Lead #{$lead->lead_number} updated successfully.");
     }

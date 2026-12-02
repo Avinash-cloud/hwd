@@ -46,6 +46,9 @@ class OnlinePujaTest extends TestCase
         $response->assertSee('6 hours');
         $response->assertSee('3 to 5 working days');
         $response->assertSee('Haridwar District Court, Uttarakhand');
+        $response->assertSee('Submit Puja Request');
+        $response->assertDontSee('checkout.razorpay.com');
+        $response->assertDontSee('online-puja/razorpay-order');
     }
 
     public function test_navigation_menu_links_to_online_puja_page(): void
@@ -93,11 +96,19 @@ class OnlinePujaTest extends TestCase
             'phone' => '+91 7042482555',
             'email' => 'devotee@example.com',
             'subject' => 'Online Puja Booking: पैकेज 1: मंगल उत्सव एवं आयुष्मान संकल्प पूजा (₹5,100/-)',
+            'payment_method' => 'inquiry',
+            'payment_status' => 'unpaid',
+            'razorpay_payment_id' => null,
         ]);
 
         $inquiry = ContactInquiry::latest('id')->first();
         $this->assertStringContainsString('कश्यप', $inquiry->message);
-        $this->assertStringContainsString('Haridwar Ghat E-Puja Terms & Conditions (tiered cancellation & rescheduling policy)', $inquiry->message);
+        $this->assertStringContainsString('Request / Inquiry (No Online Payment Collected)', $inquiry->message);
+
+        // Razorpay order endpoint for online puja is disabled
+        $this->postJson('/online-puja/razorpay-order', [
+            'package' => 'पैकेज 1: मंगल उत्सव एवं आयुष्मान संकल्प पूजा (₹5,100/-)',
+        ])->assertNotFound();
     }
 
     public function test_booking_submission_fails_if_mandatory_terms_not_agreed(): void

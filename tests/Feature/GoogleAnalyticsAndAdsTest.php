@@ -237,7 +237,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
             ->assertSee('"event_name":"generate_lead"', false)
             ->assertSee('"lead_type":"contact_inquiry"', false);
 
-        // Kumbh Water Collection -> generate_lead + purchase
+        // Kumbh Water Collection -> generate_lead only (no purchase)
         $package = WaterCollectionPackage::create([
             'name' => '10 Litre Brass Kalash',
             'quantity_litres' => 10,
@@ -255,14 +255,13 @@ class GoogleAnalyticsAndAdsTest extends TestCase
             'hotel_or_dharamshala' => 'Ganga Ashram',
             'package_id' => $package->id,
             'quantity_count' => 1,
-            'payment_method' => 'cod',
         ]);
         $waterRes->assertRedirect();
         $confirmUrl = $waterRes->headers->get('Location');
         $this->get($confirmUrl)
             ->assertOk()
             ->assertSee('"lead_type":"water_collection"', false)
-            ->assertSee('"event_name":"purchase"', false);
+            ->assertDontSee('"event_name":"purchase"', false);
 
         // Membership page -> view_item
         $this->get(route('membership.join'))

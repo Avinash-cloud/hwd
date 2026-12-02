@@ -33,6 +33,7 @@ class PaymentDeliveryPolicyTest extends TestCase
         $response->assertSee('15 days prior');
         $response->assertSee('Haridwar District Court, Uttarakhand');
         $response->assertSee(route('cancellation-policy'), false);
+        $response->assertSee('without online payment collection on the website');
 
         // Golden Rule: preserve official website contact details and exclude mismatched/stale strings
         $response->assertSee('sales@haridwarbliss.com');

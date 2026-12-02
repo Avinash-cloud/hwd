@@ -49,7 +49,7 @@ class WaterCollectionPackageController extends Controller
         WaterCollectionPackage::create($validated);
 
         return redirect()->route('admin.water-collection-packages.index')
-            ->with('success', 'Water collection package & dynamic price tier created successfully.');
+            ->with('success', 'Ganga Jal collection package & dynamic price tier created successfully.');
     }
 
     /**

@@ -1,5 +1,5 @@
-<x-admin-layout title="Water Collection Pricing & Tiers">
-    <x-slot name="header">Water Collection Pricing & Tiers</x-slot>
+<x-admin-layout title="Kumbh 2027 Ganga Jal Collection Pricing & Tiers">
+    <x-slot name="header">Kumbh 2027 Ganga Jal Collection Pricing & Tiers</x-slot>
 
     <div x-data="{
         isCreateModalOpen: false,
@@ -28,17 +28,17 @@
             <div>
                 <div class="flex items-center gap-2">
                     <a href="{{ route('admin.water-collection-leads.index') }}" class="text-xs text-slate-500 hover:text-slate-800">
-                        ← Back to Kumbh Water Leads
+                        ← Back to Kumbh 2027 Ganga Jal Collection Leads
                     </a>
                 </div>
                 <h1 class="text-xl font-bold text-slate-900 mt-1 flex items-center gap-2">
-                    <span>Water Quantity & Dynamic Pricing Tiers</span>
+                    <span>Ganga Jal Quantity & Dynamic Pricing Tiers</span>
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                         {{ $packages->count() }} Tiers
                     </span>
                 </h1>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Configure the water quantities, packaging types, and dynamic prices displayed on the public Kumbh lead generation page.
+                    Configure the water quantities, packaging types, and dynamic prices displayed on the public Kumbh 2027 lead generation page.
                 </p>
             </div>
 
@@ -195,7 +195,7 @@
 
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Package Name <span class="text-rose-500">*</span></label>
-                        <input type="text" name="name" required placeholder="e.g. 5 Litres Maha Kumbh Pavitra Canister"
+                        <input type="text" name="name" required placeholder="e.g. 5 Litres Maha Kumbh 2027 Pavitra Canister"
                                class="w-full text-xs rounded-lg border-slate-300 focus:ring-1 focus:ring-amber-500 focus:border-amber-500" />
                     </div>
 

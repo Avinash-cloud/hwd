@@ -5,30 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\ContactInquiry;
 use App\Models\MembershipSubscription;
 use App\Models\SiteSetting;
-use App\Services\Google\GoogleConfigService;
 use App\Services\Google\GoogleEcommerceHelper;
 use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaAttributionService;
-use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\Meta\MetaProductCatalogHelper;
-use App\Services\RazorpayService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PageController extends Controller
 {
     public function __construct(
-        protected RazorpayService $razorpayService,
         protected MetaEventDispatcher $metaDispatcher,
         protected MetaProductCatalogHelper $catalogHelper,
         protected MetaAttributionService $metaAttribution,
-        protected MetaConfigService $metaConfig,
-        protected GoogleEventDispatcher $googleDispatcher,
-        protected GoogleConfigService $googleConfig
+        protected GoogleEventDispatcher $googleDispatcher
     ) {}
 
     public function about(): View
@@ -62,7 +54,6 @@ class PageController extends Controller
     {
         $supportPhone = SiteSetting::get('support_phone', '+91 7042482555');
         $supportEmail = SiteSetting::get('support_email', 'sales@haridwarbliss.com');
-        $razorpayKeyId = $this->razorpayService->getKeyId();
 
         $this->metaDispatcher->dispatchDual(
             eventName: 'ViewContent',
@@ -110,106 +101,7 @@ class PageController extends Controller
             user: $request->user()
         );
 
-        return view('pages.online-puja', compact('supportPhone', 'supportEmail', 'razorpayKeyId'));
-    }
-
-    /**
-     * Create a Razorpay order for online puja booking.
-     */
-    public function createRazorpayOrder(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'package' => ['required', 'string', 'max:255'],
-            'devotee_name' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:25'],
-            'email' => ['nullable', 'email', 'max:255'],
-        ]);
-
-        $packageName = $validated['package'];
-        $amount = (str_contains($packageName, '11,000') || str_contains($packageName, '11000') || str_contains($packageName, 'पैकेज 2'))
-            ? 11000.00
-            : 5100.00;
-
-        $receipt = 'puja_'.time().'_'.Str::random(6);
-
-        $order = $this->razorpayService->createOrder($amount, $receipt, [
-            'type' => 'online_puja_booking',
-            'package' => $packageName,
-            'devotee_name' => $validated['devotee_name'] ?? '',
-            'phone' => $validated['phone'] ?? '',
-        ]);
-
-        $contentId = $this->catalogHelper->pujaPackageContentId($amount);
-        $metaEvent = $this->metaDispatcher->dispatchDual(
-            eventName: 'InitiateCheckout',
-            customData: [
-                'content_type' => 'product',
-                'content_ids' => [$contentId],
-                'content_name' => $packageName,
-                'contents' => [
-                    [
-                        'id' => $contentId,
-                        'quantity' => 1,
-                        'item_price' => round($amount, 2),
-                    ],
-                ],
-                'num_items' => 1,
-                'value' => round($amount, 2),
-                'currency' => MetaProductCatalogHelper::CURRENCY,
-            ],
-            rawUserData: [
-                'full_name' => $validated['devotee_name'] ?? null,
-                'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'] ?? null,
-            ],
-            request: $request,
-            user: $request->user(),
-            skipBrowser: true
-        );
-
-        $googleEvent = $this->googleDispatcher->dispatchBrowser(
-            eventName: 'begin_checkout',
-            params: [
-                'currency' => GoogleEcommerceHelper::CURRENCY,
-                'value' => round($amount, 2),
-                'items' => [
-                    [
-                        'item_id' => $contentId,
-                        'item_name' => $packageName,
-                        'item_brand' => GoogleEcommerceHelper::BRAND,
-                        'item_category' => 'Online Puja',
-                        'price' => round($amount, 2),
-                        'quantity' => 1,
-                    ],
-                ],
-            ],
-            rawUserData: [
-                'full_name' => $validated['devotee_name'] ?? null,
-                'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'] ?? null,
-            ],
-            request: $request,
-            user: $request->user(),
-            adsKey: 'begin_checkout',
-            skipBrowser: true
-        );
-
-        return response()->json([
-            'order_id' => $order['id'],
-            'amount' => $order['amount'],
-            'currency' => $order['currency'] ?? 'INR',
-            'key' => $this->razorpayService->getKeyId(),
-            'name' => 'Haridwar Bliss - Vedic Puja',
-            'description' => $packageName,
-            'prefill' => [
-                'name' => $validated['devotee_name'] ?? '',
-                'email' => $validated['email'] ?? '',
-                'contact' => $validated['phone'] ?? '',
-            ],
-            'is_mock' => $order['is_mock'] ?? false,
-            'meta_event' => $this->metaConfig->shouldTrackStorefrontUser($request->user(), $request) ? $metaEvent : null,
-            'google_event' => $this->googleConfig->shouldTrackStorefrontUser($request->user(), $request) ? $googleEvent : null,
-        ]);
+        return view('pages.online-puja', compact('supportPhone', 'supportEmail'));
     }
 
     public function submitOnlinePujaBooking(Request $request): RedirectResponse
@@ -228,10 +120,6 @@ class PageController extends Controller
             'pincode' => ['required', 'digits:6'],
             'special_instructions' => 'nullable|string|max:1000',
             'terms_agreed' => 'accepted',
-            'payment_method' => 'nullable|string',
-            'razorpay_payment_id' => 'nullable|string',
-            'razorpay_order_id' => 'nullable|string',
-            'razorpay_signature' => 'nullable|string',
         ]);
 
         $validated['shipping_address'] = "{$validated['address_line']}, {$validated['city']}, {$validated['state']} - {$validated['pincode']}";
@@ -241,28 +129,7 @@ class PageController extends Controller
             ? 11000.00
             : 5100.00;
 
-        $paymentMethod = $validated['payment_method'] ?? 'razorpay';
-        $razorpayPaymentId = $request->input('razorpay_payment_id');
-        $razorpayOrderId = $request->input('razorpay_order_id');
-        $razorpaySignature = $request->input('razorpay_signature');
-
-        if ($paymentMethod === 'razorpay') {
-            if ($razorpayOrderId && $razorpaySignature && $razorpayPaymentId) {
-                $isValid = $this->razorpayService->verifyPaymentSignature($razorpayOrderId, $razorpayPaymentId, $razorpaySignature);
-                if (! $isValid) {
-                    return back()->withInput()->with('error', 'Razorpay payment signature verification failed. Please try again.');
-                }
-                $paymentStatus = 'paid';
-            } elseif ($this->razorpayService->isDummy() && $razorpayPaymentId) {
-                $paymentStatus = 'paid';
-            } else {
-                $paymentStatus = 'pending';
-            }
-        } else {
-            $paymentStatus = 'unpaid';
-        }
-
-        $message = "Online Puja Booking Details:\n"
+        $message = "Online Puja Request Details:\n"
             ."Package: {$validated['package']}\n"
             ."Devotee Name: {$validated['devotee_name']}\n"
             ."Gotra: {$validated['gotra']}\n"
@@ -270,10 +137,8 @@ class PageController extends Controller
             .'Occasion: '.($validated['occasion'] ?? 'General Auspicious Blessing')."\n"
             ."Prasad Delivery Address: {$validated['shipping_address']}\n"
             .'Special Notes / Sankalp: '.($validated['special_instructions'] ?? 'None')."\n"
-            ."Payment Method: {$paymentMethod}\n"
-            ."Payment Status: {$paymentStatus}\n"
-            .($razorpayPaymentId ? "Razorpay Payment ID: {$razorpayPaymentId}\n" : '')
-            ."Agreement: Devotee agreed to Haridwar Ghat E-Puja Terms & Conditions (tiered cancellation & rescheduling policy).\n";
+            ."Submission Mode: Request / Inquiry (No Online Payment Collected)\n"
+            ."Agreement: Devotee agreed to Haridwar Ghat E-Puja Terms & Conditions.\n";
 
         $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $request->user());
 
@@ -283,11 +148,11 @@ class PageController extends Controller
             'phone' => $validated['phone'],
             'subject' => 'Online Puja Booking: '.$validated['package'],
             'amount' => $amount,
-            'payment_method' => $paymentMethod,
-            'payment_status' => $paymentStatus,
-            'razorpay_payment_id' => $razorpayPaymentId,
-            'razorpay_order_id' => $razorpayOrderId,
-            'razorpay_signature' => $razorpaySignature,
+            'payment_method' => 'inquiry',
+            'payment_status' => 'unpaid',
+            'razorpay_payment_id' => null,
+            'razorpay_order_id' => null,
+            'razorpay_signature' => null,
             'message' => $message,
             'status' => 'unread',
             ...$attributionFields,
@@ -309,7 +174,7 @@ class PageController extends Controller
             packageName: $validated['package'],
             amount: $amount,
             rawUserData: $pujaUserData,
-            trackPurchase: $paymentStatus === 'paid',
+            trackPurchase: false,
             request: $request,
             flashToBrowser: true
         );
@@ -319,7 +184,7 @@ class PageController extends Controller
             packageName: $validated['package'],
             amount: $amount,
             rawUserData: $pujaUserData,
-            trackPurchase: $paymentStatus === 'paid',
+            trackPurchase: false,
             request: $request,
             flashToBrowser: true
         );
@@ -331,8 +196,6 @@ class PageController extends Controller
             'puja_date' => $validated['puja_date'],
             'phone' => $validated['phone'],
             'amount' => $amount,
-            'payment_status' => $paymentStatus,
-            'payment_id' => $razorpayPaymentId,
         ]);
     }
 

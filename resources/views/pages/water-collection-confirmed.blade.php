@@ -13,15 +13,15 @@
                     </div>
 
                     <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 text-xs font-semibold uppercase tracking-wider" style="color: #FDE68A;">
-                        Jai Gange · Kumbh Sewa Request Confirmed
+                        Jai Gange · Kumbh 2027 Sewa Request Confirmed
                     </div>
 
                     <h1 class="text-center text-2xl sm:text-3xl font-extrabold text-white" style="color: #FFFFFF; text-align: center;">
-                        Water Collection Registered
+                        Ganga Jal Collection Registered
                     </h1>
 
                     <p class="text-xs sm:text-sm text-amber-100/90 max-w-md mx-auto" style="color: #FEF3C7;">
-                        Your sacred Haridwar Kumbh Ganga Jal collection request has been safely received by our Haridwar Bliss Sewa Team.
+                        Your sacred Haridwar Kumbh 2027 Ganga Jal collection request has been safely received by our Haridwar Bliss Sewa Team.
                     </p>
                 </div>
 
@@ -104,38 +104,14 @@
                         @endif
 
                         <div class="pt-3 flex justify-between items-center gap-4">
-                            <span class="text-slate-500 font-medium">Payment Method:</span>
-                            <span class="font-bold text-slate-800 text-right">
-                                @if($lead->payment_method === 'razorpay')
-                                    <span>Razorpay Online (UPI / Card / NetBanking)</span>
-                                @else
-                                    <span>Pay on Collection (Cash / UPI at Pickup)</span>
-                                @endif
+                            <span class="text-slate-500 font-medium">Submission Type:</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wider bg-amber-50 text-amber-800 border-amber-200">
+                                Service Request Submitted (No Online Payment)
                             </span>
                         </div>
 
-                        <div class="pt-3 flex justify-between items-center gap-4">
-                            <span class="text-slate-500 font-medium">Payment Status:</span>
-                            <div class="text-right">
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wider {{ $lead->payment_status_badge_classes }}">
-                                    @if($lead->payment_status === 'paid')
-                                        ✓ Paid Online via Razorpay
-                                    @elseif($lead->payment_status === 'cod')
-                                        Pay at Pickup (COD)
-                                    @else
-                                        {{ ucfirst($lead->payment_status ?? 'Pending') }}
-                                    @endif
-                                </span>
-                                @if($lead->razorpay_payment_id)
-                                    <div class="text-[10px] text-slate-500 font-mono mt-0.5">
-                                        ID: {{ $lead->razorpay_payment_id }}
-                                    </div>
-                                @endif
-                            </div>
-                        </div>
-
                         <div class="pt-4 flex justify-between items-baseline gap-4 border-t-2 border-amber-200">
-                            <span class="text-sm font-bold text-slate-900">Total Seva Contribution:</span>
+                            <span class="text-sm font-bold text-slate-900">Selected Package Estimate:</span>
                             <span class="text-xl font-black text-[#881337]">₹{{ number_format($lead->total_price, 2) }}/-</span>
                         </div>
                     </div>
@@ -154,7 +130,7 @@
                     <!-- Actions -->
                     <div class="pt-2 flex flex-col sm:flex-row gap-3">
                         @php
-                            $whatsAppText = urlencode("Jai Gange! I have submitted a Kumbh Water Collection request (Ref #{$lead->lead_number}) for {$lead->name} from {$lead->hotel_or_dharamshala}. Please assist.");
+                            $whatsAppText = urlencode("Jai Gange! I have submitted a Kumbh 2027 Ganga Jal Collection request (Ref #{$lead->lead_number}) for {$lead->name} from {$lead->hotel_or_dharamshala}. Please assist.");
                             $cleanPhone = preg_replace('/[^0-9]/', '', $supportPhone);
                         @endphp
                         <a href="https://wa.me/{{ $cleanPhone }}?text={{ $whatsAppText }}"

@@ -378,8 +378,8 @@ class MetaEventDispatcher
                 customData: [
                     'content_type' => 'product',
                     'content_ids' => [$contentId],
-                    'content_name' => $lead->package_name ?? 'Haridwar Kumbh Water Collection',
-                    'content_category' => 'Kumbh Water Collection',
+                    'content_name' => $lead->package_name ?? 'Haridwar Kumbh 2027 Ganga Jal Collection',
+                    'content_category' => 'Ganga Jal Collection',
                     'value' => $totalPrice,
                     'currency' => MetaProductCatalogHelper::CURRENCY,
                 ],
@@ -397,7 +397,7 @@ class MetaEventDispatcher
                 customData: [
                     'content_type' => 'product',
                     'content_ids' => [$contentId],
-                    'content_name' => $lead->package_name ?? 'Haridwar Kumbh Water Collection',
+                    'content_name' => $lead->package_name ?? 'Haridwar Kumbh 2027 Ganga Jal Collection',
                     'contents' => [
                         [
                             'id' => $contentId,

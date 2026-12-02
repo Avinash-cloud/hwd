@@ -71,13 +71,13 @@ class WaterCollectionPackage extends Model
 
         $defaults = [
             [
-                'name' => '1 Litre Sacred Kumbh Ganga Jal',
+                'name' => '1 Litre Sacred Kumbh 2027 Ganga Jal',
                 'quantity_litres' => 1.00,
                 'unit' => 'Litre',
                 'container_type' => 'Auspicious Sealed Bottle',
                 'price' => 151.00,
                 'original_price' => 250.00,
-                'description' => 'Direct holy Haridwar Kumbh collection with sacred Bilva Patra & Gangaji Prasad.',
+                'description' => 'Direct holy Haridwar Kumbh 2027 collection with sacred Bilva Patra & Gangaji Prasad.',
                 'badge' => 'Devotee Favorite',
                 'sort_order' => 1,
                 'is_active' => true,
@@ -95,19 +95,19 @@ class WaterCollectionPackage extends Model
                 'is_active' => true,
             ],
             [
-                'name' => '5 Litres Maha Kumbh Pavitra Canister',
+                'name' => '5 Litres Maha Kumbh 2027 Pavitra Canister',
                 'quantity_litres' => 5.00,
                 'unit' => 'Litres',
                 'container_type' => 'Heavy-Duty Food Grade Canister',
                 'price' => 501.00,
                 'original_price' => 850.00,
-                'description' => 'Collected during prime auspicious Kumbh snan muhurat. Sealed with Vedic certificate.',
+                'description' => 'Collected during prime auspicious Kumbh 2027 snan muhurat. Sealed with Vedic certificate.',
                 'badge' => 'Most Popular',
                 'sort_order' => 3,
                 'is_active' => true,
             ],
             [
-                'name' => '10 Litres Maha Kumbh Akhand Canister',
+                'name' => '10 Litres Maha Kumbh 2027 Akhand Canister',
                 'quantity_litres' => 10.00,
                 'unit' => 'Litres',
                 'container_type' => 'Auspicious Heavy Canister with Sacred Kalash Emblem',

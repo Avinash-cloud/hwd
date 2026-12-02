@@ -89,8 +89,8 @@
 
                     <a href="{{ route('water-collection') }}" 
                         class="p-3.5 bg-white border border-amber-200 rounded-xl hover:border-amber-400 hover:shadow-sm transition-all group">
-                        <div class="text-amber-700 text-xs font-semibold group-hover:text-amber-600">Lab Certified</div>
-                        <div class="text-stone-900 text-sm font-medium mt-0.5">Water Collection</div>
+                        <div class="text-amber-700 text-xs font-semibold group-hover:text-amber-600">Kumbh 2027 · Lab Certified</div>
+                        <div class="text-stone-900 text-sm font-medium mt-0.5">Ganga Jal Collection</div>
                     </a>
 
                     <a href="{{ route('online-puja') }}" 

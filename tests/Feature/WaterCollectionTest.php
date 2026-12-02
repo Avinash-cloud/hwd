@@ -7,6 +7,7 @@ use App\Models\WaterCollectionLead;
 use App\Models\WaterCollectionPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use ZipArchive;
 
 class WaterCollectionTest extends TestCase
 {
@@ -33,14 +34,17 @@ class WaterCollectionTest extends TestCase
         $response = $this->get(route('water-collection'));
 
         $response->assertStatus(200);
-        $response->assertSee('Haridwar Kumbh Water Collection Service');
-        $response->assertSee('हरिद्वार महाकुम्भ पवित्र गंगाजल संग्रह एवं देवस्थान होम डिलीवरी');
-        $response->assertSee('1 Litre Sacred Kumbh Ganga Jal');
+        $response->assertSee('Haridwar Kumbh 2027 Ganga Jal Collection Service');
+        $response->assertSee('हरिद्वार महाकुम्भ 2027 पवित्र गंगाजल संग्रह एवं देवस्थान होम डिलीवरी');
+        $response->assertSee('1 Litre Sacred Kumbh 2027 Ganga Jal');
         $response->assertSee('Hotel / Dharamshala / Ashram Name');
         $response->assertSee('Resident Street Address');
+        $response->assertSee('Submit Ganga Jal Collection Request');
+        $response->assertDontSee('checkout.razorpay.com');
+        $response->assertDontSee('water-collection/razorpay-order');
 
         $this->assertDatabaseHas('water_collection_packages', [
-            'name' => '1 Litre Sacred Kumbh Ganga Jal',
+            'name' => '1 Litre Sacred Kumbh 2027 Ganga Jal',
             'is_active' => true,
         ]);
     }
@@ -83,6 +87,10 @@ class WaterCollectionTest extends TestCase
         $confirmedResponse->assertSee($lead->lead_number);
         $confirmedResponse->assertSee('Hotel Ganga Kinare, Haridwar');
         $confirmedResponse->assertSee('Flat 402, Shiv Ganga Apartments');
+        $confirmedResponse->assertSee('Service Request Submitted (No Online Payment)');
+        $this->assertSame('inquiry', $lead->payment_method);
+        $this->assertSame('unpaid', $lead->payment_status);
+        $this->assertNull($lead->razorpay_payment_id);
     }
 
     public function test_water_collection_lead_validation_errors(): void
@@ -219,38 +227,17 @@ class WaterCollectionTest extends TestCase
         $this->assertTrue($package->is_active);
     }
 
-    public function test_devotee_can_create_razorpay_order_for_water_collection(): void
+    public function test_water_collection_razorpay_order_endpoint_is_disabled_and_submission_ignores_payment_fields(): void
     {
         WaterCollectionPackage::seedDefaultPackagesIfEmpty();
         $package = WaterCollectionPackage::first();
 
-        $response = $this->postJson(route('water-collection.razorpay.order'), [
+        $this->postJson('/water-collection/razorpay-order', [
             'package_id' => $package->id,
             'quantity_count' => 2,
-            'name' => 'Devotee Test',
-            'email' => 'devotee@test.com',
-            'mobile' => '+91 9998887776',
-        ]);
+        ])->assertNotFound();
 
-        $response->assertStatus(200);
-        $response->assertJsonStructure([
-            'order_id',
-            'amount',
-            'currency',
-            'key',
-            'name',
-            'description',
-            'prefill' => ['name', 'email', 'contact'],
-        ]);
-        $this->assertEquals(((float) $package->price * 2) * 100, $response->json('amount'));
-    }
-
-    public function test_devotee_can_submit_kumbh_lead_with_razorpay_payment(): void
-    {
-        WaterCollectionPackage::seedDefaultPackagesIfEmpty();
-        $package = WaterCollectionPackage::first();
-
-        $postData = [
+        $response = $this->post(route('water-collection.store'), [
             'name' => 'Amitabh Sharma',
             'mobile' => '+91 9876500001',
             'email' => 'amitabh@example.com',
@@ -265,73 +252,28 @@ class WaterCollectionTest extends TestCase
             'razorpay_payment_id' => 'pay_test_kmb_123',
             'razorpay_order_id' => 'order_mock_test',
             'razorpay_signature' => 'mock_signature',
-        ];
-
-        $response = $this->post(route('water-collection.store'), $postData);
+        ]);
 
         $lead = WaterCollectionLead::where('mobile', '+91 9876500001')->first();
         $this->assertNotNull($lead);
-        $this->assertEquals('razorpay', $lead->payment_method);
-        $this->assertEquals('paid', $lead->payment_status);
-        $this->assertEquals('pay_test_kmb_123', $lead->razorpay_payment_id);
+        $this->assertSame('inquiry', $lead->payment_method);
+        $this->assertSame('unpaid', $lead->payment_status);
+        $this->assertNull($lead->razorpay_payment_id);
         $response->assertRedirect(route('water-collection.confirmed', ['lead_number' => $lead->lead_number]));
 
         $confirmed = $this->get(route('water-collection.confirmed', ['lead_number' => $lead->lead_number]));
         $confirmed->assertStatus(200);
-        $confirmed->assertSee('Paid Online via Razorpay');
-        $confirmed->assertSee('pay_test_kmb_123');
+        $confirmed->assertSee('Service Request Submitted (No Online Payment)');
+        $confirmed->assertDontSee('Paid Online via Razorpay');
+        $confirmed->assertDontSee('pay_test_kmb_123');
     }
 
-    public function test_devotee_can_submit_kumbh_lead_with_cod(): void
+    public function test_online_puja_submits_as_request_without_razorpay_order(): void
     {
-        WaterCollectionPackage::seedDefaultPackagesIfEmpty();
-        $package = WaterCollectionPackage::first();
-
-        $postData = [
-            'name' => 'Meena Gupta',
-            'mobile' => '+91 9876500002',
-            'delivery_address' => 'Plot 88, Civil Lines',
-            'hotel_or_dharamshala' => 'Direct Haridwar Ghat Collection',
-            'package_id' => $package->id,
-            'quantity_count' => 1,
-            'payment_method' => 'cod',
-        ];
-
-        $response = $this->post(route('water-collection.store'), $postData);
-
-        $lead = WaterCollectionLead::where('mobile', '+91 9876500002')->first();
-        $this->assertNotNull($lead);
-        $this->assertEquals('cod', $lead->payment_method);
-        $this->assertEquals('cod', $lead->payment_status);
-        $response->assertRedirect(route('water-collection.confirmed', ['lead_number' => $lead->lead_number]));
-
-        $confirmed = $this->get(route('water-collection.confirmed', ['lead_number' => $lead->lead_number]));
-        $confirmed->assertStatus(200);
-        $confirmed->assertSee('Pay on Collection (Cash / UPI at Pickup)');
-    }
-
-    public function test_online_puja_razorpay_order_and_booking_flow(): void
-    {
-        // 1. Create Razorpay order for online puja
-        $orderResponse = $this->postJson(route('online-puja.razorpay.order'), [
+        $this->postJson('/online-puja/razorpay-order', [
             'package' => 'पैकेज 1: मंगल उत्सव एवं आयुष्मान संकल्प पूजा (₹5,100/-)',
-            'devotee_name' => 'Sanjay Mishra',
-            'phone' => '+91 9988776655',
-            'email' => 'sanjay@example.com',
-        ]);
+        ])->assertNotFound();
 
-        $orderResponse->assertStatus(200);
-        $orderResponse->assertJsonStructure([
-            'order_id',
-            'amount',
-            'currency',
-            'key',
-            'name',
-            'description',
-        ]);
-        $this->assertEquals(510000, $orderResponse->json('amount')); // in paise
-
-        // 2. Submit booking with Razorpay payment details
         $bookingResponse = $this->post(route('online-puja.book'), [
             'package' => 'पैकेज 1: मंगल उत्सव एवं आयुष्मान संकल्प पूजा (₹5,100/-)',
             'devotee_name' => 'Sanjay Mishra',
@@ -339,12 +281,11 @@ class WaterCollectionTest extends TestCase
             'puja_date' => now()->addDays(5)->format('Y-m-d'),
             'phone' => '+91 9988776655',
             'email' => 'sanjay@example.com',
-            'shipping_address' => 'House 55, Model Town, Delhi - 110009',
+            'address_line' => 'House 55, Model Town',
+            'city' => 'Delhi',
+            'state' => 'Delhi',
+            'pincode' => '110009',
             'terms_agreed' => '1',
-            'payment_method' => 'razorpay',
-            'razorpay_payment_id' => 'pay_puja_test_999',
-            'razorpay_order_id' => 'order_mock_puja',
-            'razorpay_signature' => 'mock_signature',
         ]);
 
         $bookingResponse->assertSessionHas('booking_success');
@@ -353,9 +294,99 @@ class WaterCollectionTest extends TestCase
             'name' => 'Sanjay Mishra',
             'phone' => '+91 9988776655',
             'amount' => 5100.00,
-            'payment_method' => 'razorpay',
-            'payment_status' => 'paid',
-            'razorpay_payment_id' => 'pay_puja_test_999',
+            'payment_method' => 'inquiry',
+            'payment_status' => 'unpaid',
+            'razorpay_payment_id' => null,
         ]);
+    }
+
+    public function test_admin_can_download_water_collection_leads_in_excel_with_active_filters(): void
+    {
+        $admin = $this->createAdmin();
+        $customer = $this->createCustomer();
+
+        $pendingLead = WaterCollectionLead::create([
+            'lead_number' => 'KMB-20261202-PEND',
+            'name' => 'Devotee Pending',
+            'mobile' => '+91 9811111111',
+            'email' => 'pending@example.com',
+            'delivery_address' => '12 Sector 15',
+            'delivery_city' => 'Noida',
+            'delivery_state' => 'Uttar Pradesh',
+            'delivery_pincode' => '201301',
+            'hotel_or_dharamshala' => 'Haridwar Ashram Stay',
+            'package_name' => '5 Litres Maha Kumbh 2027 Pavitra Canister',
+            'water_quantity' => '5 Litres',
+            'quantity_count' => 2,
+            'unit_price' => 501.00,
+            'total_price' => 1002.00,
+            'payment_method' => 'inquiry',
+            'payment_status' => 'unpaid',
+            'status' => 'pending',
+        ]);
+
+        WaterCollectionLead::create([
+            'lead_number' => 'KMB-20261202-DELV',
+            'name' => 'Devotee Delivered',
+            'mobile' => '+91 9822222222',
+            'delivery_address' => '99 MG Road',
+            'hotel_or_dharamshala' => 'Ganga Kinare Hotel',
+            'package_name' => '1 Litre Sacred Kumbh 2027 Ganga Jal',
+            'water_quantity' => '1 Litre',
+            'quantity_count' => 1,
+            'unit_price' => 151.00,
+            'total_price' => 151.00,
+            'payment_method' => 'inquiry',
+            'payment_status' => 'unpaid',
+            'status' => 'delivered',
+        ]);
+
+        // Non-admin is blocked from exporting leads
+        $this->actingAs($customer)
+            ->get(route('admin.water-collection-leads.export'))
+            ->assertForbidden();
+
+        // Admin index renders Download Excel button with active query params
+        $indexRes = $this->actingAs($admin)->get(route('admin.water-collection-leads.index', [
+            'status' => 'pending',
+            'search' => 'Ashram',
+        ]));
+        $indexRes->assertOk();
+        $indexRes->assertSee('Download Excel');
+        $indexRes->assertSee(route('admin.water-collection-leads.export'), false);
+
+        // Filtered Excel download produces valid XLSX containing only the matching lead
+        $exportRes = $this->actingAs($admin)->get(route('admin.water-collection-leads.export', [
+            'status' => 'pending',
+            'search' => 'Ashram',
+        ]));
+
+        $exportRes->assertOk();
+        $exportRes->assertHeader(
+            'Content-Type',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+
+        $binary = $exportRes->streamedContent();
+        $tmpPath = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+        $this->assertNotFalse($tmpPath);
+        file_put_contents($tmpPath, $binary);
+
+        try {
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($tmpPath) === true);
+            $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->close();
+
+            $this->assertIsString($sheetXml);
+            $this->assertStringContainsString('Lead Reference #', $sheetXml);
+            $this->assertStringContainsString($pendingLead->lead_number, $sheetXml);
+            $this->assertStringContainsString('Devotee Pending', $sheetXml);
+            $this->assertStringContainsString('Haridwar Ashram Stay', $sheetXml);
+            $this->assertStringNotContainsString('KMB-20261202-DELV', $sheetXml);
+            $this->assertStringNotContainsString('Devotee Delivered', $sheetXml);
+        } finally {
+            @unlink($tmpPath);
+        }
     }
 }

@@ -5,7 +5,7 @@
         <div>
             <div class="flex items-center gap-2">
                 <a href="{{ route('admin.water-collection-leads.index') }}" class="text-xs text-slate-500 hover:text-slate-800">
-                    ← Back to Kumbh Leads
+                    ← Back to Kumbh 2027 Ganga Jal Collection Leads
                 </a>
             </div>
             <h1 class="text-xl font-bold text-slate-900 mt-1 flex items-center gap-3">
@@ -21,7 +21,7 @@
 
         @php
             $cleanPhone = preg_replace('/[^0-9]/', '', $lead->mobile);
-            $whatsAppMsg = urlencode("Jai Gange! Calling from Haridwar Bliss Sewa regarding your Kumbh Water Collection request Ref #{$lead->lead_number}.");
+            $whatsAppMsg = urlencode("Jai Gange! Calling from Haridwar Bliss Sewa regarding your Kumbh 2027 Ganga Jal Collection request Ref #{$lead->lead_number}.");
         @endphp
         <div class="flex items-center gap-2">
             <a href="https://wa.me/{{ $cleanPhone }}?text={{ $whatsAppMsg }}" target="_blank"
@@ -164,25 +164,37 @@
         <!-- Right Side: Status Updater & Staff Notes (4 cols) -->
         <div class="lg:col-span-4 space-y-6">
 
-            <!-- Payment Gateway Details Card -->
+            <!-- Request Estimate & Submission Details Card -->
             <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
                 <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center justify-between">
-                    <span>Payment Gateway Status</span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider {{ $lead->payment_status_badge_classes }}">
-                        {{ $lead->payment_status }}
-                    </span>
+                    <span>Submission &amp; Package Estimate</span>
+                    @if($lead->payment_status === 'paid')
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider {{ $lead->payment_status_badge_classes }}">
+                            Paid (Legacy)
+                        </span>
+                    @else
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider bg-slate-100 text-slate-700 border-slate-200">
+                            Request Only
+                        </span>
+                    @endif
                 </h2>
 
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-slate-500 font-medium">Payment Gateway:</span>
+                        <span class="text-slate-500 font-medium">Submission Type:</span>
                         <span class="font-bold text-slate-900">
-                            {{ $lead->payment_method === 'razorpay' ? 'Razorpay Online' : 'Pay on Collection (COD)' }}
+                            @if($lead->payment_method === 'razorpay' && $lead->razorpay_payment_id)
+                                Legacy Razorpay Payment
+                            @elseif($lead->payment_method === 'cod')
+                                Legacy COD Request
+                            @else
+                                Request / Inquiry (No Online Payment)
+                            @endif
                         </span>
                     </div>
 
                     <div class="flex items-center justify-between">
-                        <span class="text-slate-500 font-medium">Total Amount:</span>
+                        <span class="text-slate-500 font-medium">Estimated Package Value:</span>
                         <span class="text-base font-extrabold text-[#881337]">
                             ₹{{ number_format($lead->total_price, 2) }}
                         </span>
@@ -190,7 +202,7 @@
 
                     @if($lead->razorpay_payment_id)
                         <div class="pt-2 border-t border-slate-100 space-y-1">
-                            <span class="text-slate-500 font-medium block">Razorpay Payment ID:</span>
+                            <span class="text-slate-500 font-medium block">Legacy Razorpay Payment ID:</span>
                             <span class="font-mono text-slate-900 bg-slate-50 px-2 py-1 rounded block select-all">
                                 {{ $lead->razorpay_payment_id }}
                             </span>
@@ -199,7 +211,7 @@
 
                     @if($lead->razorpay_order_id)
                         <div class="space-y-1">
-                            <span class="text-slate-500 font-medium block">Razorpay Order ID:</span>
+                            <span class="text-slate-500 font-medium block">Legacy Razorpay Order ID:</span>
                             <span class="font-mono text-slate-900 bg-slate-50 px-2 py-1 rounded block select-all">
                                 {{ $lead->razorpay_order_id }}
                             </span>

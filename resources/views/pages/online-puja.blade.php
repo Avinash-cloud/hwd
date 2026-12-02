@@ -25,19 +25,11 @@
                 isBookingModalOpen: {{ ($errors->any() || session('booking_success')) ? 'true' : 'false' }},
                 isTermsModalOpen: false,
                 selectedPackage: @js(old('package', 'पैकेज 1: मंगल उत्सव एवं आयुष्मान संकल्प पूजा (₹5,100/-)')),
-                pujaPaymentMethod: @js(old('payment_method', 'razorpay')),
                 isPujaProcessing: false,
-                pujaPaymentId: '',
-                pujaOrderId: '',
-                pujaSignature: '',
 
                 setLang(l) {
                     this.lang = l;
                     try { localStorage.setItem('puja_lang', l); } catch(e) {}
-                },
-
-                currentPujaAmount() {
-                    return (this.selectedPackage.includes('11,000') || this.selectedPackage.includes('11000') || this.selectedPackage.includes('पैकेज 2')) ? 11000 : 5100;
                 },
 
                 openBookingModal(pkgName) {
@@ -65,63 +57,12 @@
                     }
                 },
 
-                initiatePujaPayment() {
+                submitPujaBooking() {
                     const form = document.getElementById('puja-booking-form');
                     if (!form || !form.reportValidity()) return;
 
                     this.isPujaProcessing = true;
-
-                    const devoteeName = form.querySelector('[name=devotee_name]')?.value || '';
-                    const phone = form.querySelector('[name=phone]')?.value || '';
-                    const email = form.querySelector('[name=email]')?.value || '';
-
-                    fetch('{{ route('online-puja.razorpay.order') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                        },
-                        body: JSON.stringify({ package: this.selectedPackage, devotee_name: devoteeName, phone, email })
-                    })
-                    .then(res => { if (!res.ok) throw new Error('Order creation failed'); return res.json(); })
-                    .then(data => {
-                        if (data.meta_event && window.HaridwarMeta) {
-                            window.HaridwarMeta.trackServerPrepared(data.meta_event);
-                        }
-                        if (data.google_event && window.HaridwarGoogle) {
-                            window.HaridwarGoogle.trackServerPrepared(data.google_event);
-                        }
-                        if (data.is_mock || typeof Razorpay === 'undefined') {
-                            this.pujaPaymentId = 'pay_PUJA_' + Math.random().toString(36).substring(2, 10).toUpperCase();
-                            this.pujaOrderId = data.order_id || 'order_mock';
-                            this.pujaSignature = 'mock_signature';
-                            this.$nextTick(() => form.submit());
-                            return;
-                        }
-                        const rzp = new Razorpay({
-                            key: data.key,
-                            amount: data.amount,
-                            currency: data.currency || 'INR',
-                            name: data.name || 'Haridwar Bliss - Vedic Puja',
-                            description: data.description || this.selectedPackage,
-                            order_id: data.order_id,
-                            prefill: data.prefill,
-                            theme: { color: '#881337' },
-                            handler: (response) => {
-                                this.pujaPaymentId = response.razorpay_payment_id;
-                                this.pujaOrderId = response.razorpay_order_id;
-                                this.pujaSignature = response.razorpay_signature;
-                                this.$nextTick(() => form.submit());
-                            },
-                            modal: { ondismiss: () => { this.isPujaProcessing = false; } }
-                        });
-                        rzp.open();
-                    })
-                    .catch(err => {
-                        console.error('Puja Razorpay Error:', err);
-                        this.isPujaProcessing = false;
-                        alert('Payment gateway failed. Please try again.');
-                    });
+                    form.submit();
                 }
             };
         };
@@ -1176,11 +1117,6 @@
                                                 {{ session('booking_success')['gotra'] }}) · संकल्प तिथि:
                                                 {{ session('booking_success')['puja_date'] }}</span>
                                         </p>
-                                        @if(!empty(session('booking_success')['payment_id']))
-                                            <p class="text-[11px] text-emerald-800 font-mono mt-1">
-                                                <span>✓ Paid Online via Razorpay · Payment ID: <strong>{{ session('booking_success')['payment_id'] }}</strong></span>
-                                            </p>
-                                        @endif
                                     </div>
                                 </div>
                                 <p class="text-xs text-slate-700 leading-relaxed">
@@ -1208,12 +1144,6 @@
                         <!-- Booking Form -->
                         <form id="puja-booking-form" method="POST" action="{{ route('online-puja.book') }}" class="space-y-5 text-sm">
                             @csrf
-
-                            <!-- Hidden Payment Fields -->
-                            <input type="hidden" name="payment_method" :value="pujaPaymentMethod">
-                            <input type="hidden" name="razorpay_payment_id" :value="pujaPaymentId">
-                            <input type="hidden" name="razorpay_order_id" :value="pujaOrderId">
-                            <input type="hidden" name="razorpay_signature" :value="pujaSignature">
 
                             <!-- 1. Package Selection -->
                             <div>
@@ -1494,22 +1424,14 @@
                                         </p>
                                     </div>
                                 </label>
-                                <!-- Payment Method Section -->
-                                <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2">
-                                    <label class="block text-xs font-bold text-slate-800">
-                                        <span x-show="lang === 'en'">Payment Gateway (Razorpay)</span>
-                                        <span x-show="lang === 'hi'" x-cloak>भुगतान माध्यम (रेज़रपे गेटवे)</span>
-                                    </label>
-                                    <label class="flex items-center gap-3 p-2.5 rounded-lg border-2 border-[#D97706] bg-white cursor-pointer shadow-2xs">
-                                        <input type="radio" x-model="pujaPaymentMethod" value="razorpay" class="text-[#D97706] focus:ring-[#D97706]">
-                                        <div class="flex-1 flex items-center justify-between text-xs">
-                                            <div>
-                                                <span class="font-bold text-slate-900 block">Razorpay Gateway (UPI, Cards, NetBanking)</span>
-                                                <span class="text-[11px] text-slate-500">100% Secure 256-bit encrypted transaction</span>
-                                            </div>
-                                            <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase">Instant</span>
-                                        </div>
-                                    </label>
+                                <!-- Request Submission Notice -->
+                                <div class="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs text-slate-700 leading-relaxed">
+                                    <span x-show="lang === 'en'">
+                                        <strong class="text-slate-900">No Online Payment Required Now:</strong> Submitting this form registers your Vedic Sankalp request. Our Haridwar Tirtha coordinator will contact you to confirm the Ghat Muhurta and schedule.
+                                    </span>
+                                    <span x-show="lang === 'hi'" x-cloak class="hindi-text">
+                                        <strong class="text-slate-900">अभी कोई ऑनलाइन भुगतान आवश्यक नहीं है:</strong> यह फॉर्म सबमिट करने पर आपका वैदिक संकल्प अनुरोध दर्ज हो जाएगा। हमारे हरिद्वार तीर्थ प्रतिनिधि घाट मुहूर्त व समय की पुष्टि हेतु आपसे संपर्क करेंगे।
+                                    </span>
                                 </div>
 
                                 @error('terms_agreed')
@@ -1519,26 +1441,26 @@
                             <!-- Submit Actions -->
                             <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
                                 <div class="flex items-center gap-2 text-xs text-slate-600">
-                                    <span class="text-base text-emerald-600">🔒</span>
-                                    <span x-show="lang === 'en'">Secure Vedic Sankalp Registration &amp; Haridwar Tirtha Service</span>
-                                    <span x-show="lang === 'hi'" x-cloak class="hindi-text">सुरक्षित संकल्प पंजीकरण एवं हरिद्वार तीर्थ सेवा</span>
+                                    <span class="text-base text-emerald-600">🕉️</span>
+                                    <span x-show="lang === 'en'">Haridwar Tirtha Sankalp Request &amp; Coordinator Confirmation</span>
+                                    <span x-show="lang === 'hi'" x-cloak class="hindi-text">हरिद्वार तीर्थ संकल्प पंजीकरण एवं प्रतिनिधि पुष्टि</span>
                                 </div>
                                 <button type="button"
-                                    @click="initiatePujaPayment()"
+                                    @click="submitPujaBooking()"
                                     :disabled="isPujaProcessing"
                                     :class="isPujaProcessing ? 'opacity-70 cursor-not-allowed bg-slate-400' : 'bg-[#D97706] hover:bg-[#F97316] shadow-xl'"
                                     class="w-full sm:w-auto px-8 py-3.5 text-white font-bold text-sm rounded-xl transition transform hover:-translate-y-0.5 cursor-pointer flex items-center justify-center gap-2">
                                     <template x-if="!isPujaProcessing">
                                         <span>
-                                            <span x-show="lang === 'en'">Pay ₹<span x-text="currentPujaAmount().toLocaleString()"></span> via Razorpay &amp; Book →</span>
-                                            <span x-show="lang === 'hi'" x-cloak>₹<span x-text="currentPujaAmount().toLocaleString()"></span> रेज़रपे से भुगतान कर संकल्प बुक करें →</span>
+                                            <span x-show="lang === 'en'">Submit Puja Request →</span>
+                                            <span x-show="lang === 'hi'" x-cloak>पूजा अनुरोध सबमिट करें →</span>
                                         </span>
                                     </template>
                                     <template x-if="isPujaProcessing">
                                         <span class="flex items-center gap-2">
                                             <svg class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
-                                            <span x-show="lang === 'en'">Connecting to Razorpay...</span>
-                                            <span x-show="lang === 'hi'" x-cloak>रेज़रपे से जुड़ रहे हैं...</span>
+                                            <span x-show="lang === 'en'">Submitting Request...</span>
+                                            <span x-show="lang === 'hi'" x-cloak>अनुरोध भेजा जा रहा है...</span>
                                         </span>
                                     </template>
                                 </button>
@@ -1612,9 +1534,9 @@
                         </section>
 
                         <section class="space-y-1.5 pt-4">
-                            <h4 class="font-bold text-xs uppercase tracking-wide text-[#881337]">5. Fees, Payment &amp; Prasad/Gangajal Dispatch</h4>
+                            <h4 class="font-bold text-xs uppercase tracking-wide text-[#881337]">5. Indicative Fees, Coordination &amp; Prasad/Gangajal Dispatch</h4>
                             <ul class="list-disc pl-5 space-y-1">
-                                <li><strong>Transparent Pricing:</strong> All charges—including purohit dakshina, puja samagri, live/recording service, and prasad/Gangajal shipping (inclusive of applicable taxes)—are displayed clearly at checkout. A booking is confirmed only upon successful payment and issuance of a Booking Confirmation.</li>
+                                <li><strong>Request Submission &amp; Coordination:</strong> Online Puja forms register a Sankalp request without collecting online payment on the website. All indicative package charges—including purohit dakshina, puja samagri, live/recording service, and prasad/Gangajal shipping—are shared transparently before confirmation by our Haridwar Sewa desk.</li>
                                 <li><strong>Dispatch Timeline:</strong> For packages that include prasad or sacred Gangajal, items are generally dispatched within <strong>3 to 5 working days</strong> after the completion of the puja.</li>
                                 <li><strong>Delivery &amp; Incorrect Address:</strong> Delivery timelines depend on the customer's pin code, weather, and third-party courier services. If a shipment is returned due to an incorrect/incomplete address, unreachable phone number, or recipient unavailability, re-shipping charges must be paid separately by the customer.</li>
                             </ul>
@@ -1664,7 +1586,4 @@
         </div>
 
     </div>
-
-    <!-- Razorpay Checkout Library -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </x-app-layout>

@@ -340,7 +340,7 @@ class MetaPixelAndCapiTest extends TestCase
         $package = WaterCollectionPackage::first();
         $product = $this->createProduct();
 
-        // 1. Kumbh Water Collection Razorpay (Lead + Purchase)
+        // 1. Kumbh Water Collection (Lead only, no Purchase payment collection)
         $this->post(route('water-collection.store'), [
             'name' => 'Amitabh Sharma',
             'mobile' => '+91 9876500001',
@@ -352,17 +352,13 @@ class MetaPixelAndCapiTest extends TestCase
             'hotel_or_dharamshala' => 'Haridwar Heritage Hotel',
             'package_id' => $package->id,
             'quantity_count' => 1,
-            'payment_method' => 'razorpay',
-            'razorpay_payment_id' => 'pay_kmb_meta_1',
-            'razorpay_order_id' => 'order_kmb_meta_1',
-            'razorpay_signature' => 'sig_kmb_meta_1',
         ]);
         $lead = WaterCollectionLead::where('email', 'amitabh.water@example.com')->first();
         $this->assertNotNull($lead);
 
         Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Lead'
             && ($job->eventPayload['event_id'] ?? null) === 'lead_water_'.$lead->lead_number);
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Purchase'
+        Queue::assertNotPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Purchase'
             && ($job->eventPayload['event_id'] ?? null) === 'purchase_water_'.$lead->lead_number);
 
         // 2. Online Puja Booking (Schedule)

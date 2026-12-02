@@ -20,22 +20,18 @@
         packages: {{ $packagesJson->toJson() }},
         selectedPackageId: {{ old('package_id', $defaultPackage?->id ?? 1) }},
         quantityCount: {{ old('quantity_count', 1) }},
-        paymentMethod: '{{ old('payment_method', 'razorpay') }}',
         isProcessing: false,
-        razorpayPaymentId: '',
-        razorpayOrderId: '',
-        razorpaySignature: '',
 
         get currentPackage() {
             return this.packages.find(p => p.id === this.selectedPackageId) || this.packages[0] || {
                 id: 1,
-                name: '1 Litre Sacred Kumbh Ganga Jal',
+                name: '1 Litre Sacred Kumbh 2027 Ganga Jal',
                 litres: 1,
                 unit: 'Litre',
                 container: 'Auspicious Sealed Bottle',
                 price: 151,
                 original_price: 250,
-                description: 'Direct holy Haridwar Kumbh collection.'
+                description: 'Direct holy Haridwar Kumbh 2027 collection.'
             };
         },
 
@@ -63,7 +59,7 @@
             if (this.quantityCount > 1) this.quantityCount--;
         },
 
-        initiateBookingPayment() {
+        submitBooking() {
             const form = document.getElementById('water-collection-form');
             if (!form) return;
 
@@ -71,84 +67,8 @@
                 return;
             }
 
-            if (this.paymentMethod === 'cod') {
-                form.submit();
-                return;
-            }
-
             this.isProcessing = true;
-
-            const devoteeName = form.querySelector('[name=name]')?.value || '';
-            const devoteeEmail = form.querySelector('[name=email]')?.value || '';
-            const devoteeMobile = form.querySelector('[name=mobile]')?.value || '';
-
-            fetch('{{ route('water-collection.razorpay.order') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                body: JSON.stringify({
-                    package_id: this.selectedPackageId,
-                    quantity_count: this.quantityCount,
-                    name: devoteeName,
-                    email: devoteeEmail,
-                    mobile: devoteeMobile
-                })
-            })
-            .then(res => {
-                if (!res.ok) throw new Error('Order creation failed');
-                return res.json();
-            })
-            .then(data => {
-                if (data.meta_event && window.HaridwarMeta) {
-                    window.HaridwarMeta.trackServerPrepared(data.meta_event);
-                }
-                if (data.google_event && window.HaridwarGoogle) {
-                    window.HaridwarGoogle.trackServerPrepared(data.google_event);
-                }
-                if (data.is_mock || typeof Razorpay === 'undefined') {
-                    this.razorpayPaymentId = 'pay_kmb_' + Math.random().toString(36).substring(2, 10).toUpperCase();
-                    this.razorpayOrderId = data.order_id || 'order_mock';
-                    this.razorpaySignature = 'mock_signature';
-                    this.$nextTick(() => {
-                        form.submit();
-                    });
-                    return;
-                }
-
-                const options = {
-                    key: data.key,
-                    amount: data.amount,
-                    currency: data.currency || 'INR',
-                    name: data.name || 'Haridwar Bliss',
-                    description: data.description || 'Haridwar Kumbh Water Collection',
-                    order_id: data.order_id,
-                    prefill: data.prefill,
-                    theme: { color: '#881337' },
-                    handler: (response) => {
-                        this.razorpayPaymentId = response.razorpay_payment_id;
-                        this.razorpayOrderId = response.razorpay_order_id;
-                        this.razorpaySignature = response.razorpay_signature;
-                        this.$nextTick(() => {
-                            form.submit();
-                        });
-                    },
-                    modal: {
-                        ondismiss: () => {
-                            this.isProcessing = false;
-                        }
-                    }
-                };
-
-                const rzp = new Razorpay(options);
-                rzp.open();
-            })
-            .catch(err => {
-                console.error('Razorpay Error:', err);
-                this.isProcessing = false;
-                alert('Unable to connect with Razorpay. You can switch to Pay on Collection or try again.');
-            });
+            form.submit();
         }
     }" class="bg-[#FFA028] text-slate-800 min-h-screen">
 
@@ -166,20 +86,20 @@
                         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[#FDE68A] text-xs sm:text-sm font-semibold tracking-wide shadow-md">
                         <span>🕉️ ॐ गंगे च यमुने चैव गोदावरि सरस्वति</span>
                         <span class="hidden md:inline">|</span>
-                        <span class="hidden md:inline font-normal">Haridwar Kumbh Mahotsav Sewa</span>
+                        <span class="hidden md:inline font-normal">Haridwar Kumbh 2027 Mahotsav Sewa</span>
                     </div>
 
                     <h1
                         class="text-center text-3xl sm:text-4xl lg:text-5xl font-serif font-extrabold text-[#FDE68A] italic tracking-tight leading-tight">
-                        Haridwar Kumbh Water Collection Service
+                        Haridwar Kumbh 2027 Ganga Jal Collection Service
                         <span
                             class="block text-xl sm:text-2xl lg:text-3xl font-semibold text-amber-200 mt-2 not-italic">
-                            हरिद्वार महाकुम्भ पवित्र गंगाजल संग्रह एवं देवस्थान होम डिलीवरी
+                            हरिद्वार महाकुम्भ 2027 पवित्र गंगाजल संग्रह एवं देवस्थान होम डिलीवरी
                         </span>
                     </h1>
 
                     <p class="max-w-3xl mx-auto text-sm sm:text-base text-white/95 leading-relaxed font-medium">
-                        Direct sacred collection of 100% pure Haridwar Ganga Jal during auspicious Kumbh Mahotsav.
+                        Direct sacred collection of 100% pure Haridwar Ganga Jal during auspicious Kumbh 2027 Mahotsav.
                         Picked up from your Haridwar Hotel or Dharamshala, sanctified and sealed in food-grade
                         containers, and delivered safely to your resident doorstep across India.
                     </p>
@@ -197,7 +117,7 @@
                 </div>
                 <div>
                     <span class="block font-bold text-[#881337]">100% Pure Gangajal</span>
-                    <span class="text-[11px] text-amber-100/70">Kumbh Snan Muhurat</span>
+                    <span class="text-[11px] text-amber-100/70">Kumbh 2027 Snan Muhurat</span>
                 </div>
             </div>
 
@@ -287,7 +207,7 @@
                                 📿
                             </div>
                             <div>
-                                <h2 class="text-lg font-bold text-slate-900">How Kumbh Water Collection Works</h2>
+                                <h2 class="text-lg font-bold text-slate-900">How Ganga Jal Collection Works</h2>
                                 <p class="text-xs text-slate-500">Convenient, sacred, and 100% transparent process for
                                     pilgrims and devotees.</p>
                             </div>
@@ -340,7 +260,7 @@
 
                             <div
                                 class="text-xs text-amber-800 font-semibold bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 inline-flex items-center gap-1.5 self-start sm:self-auto">
-                                <span>🕉️ Haridwar Kumbh Certified</span>
+                                <span>🕉️ Haridwar Kumbh 2027 Certified</span>
                             </div>
                         </div>
 
@@ -419,7 +339,7 @@
                             <div class="space-y-0.5">
                                 <span class="text-slate-600 block">Calculated Total Sacred Volume:</span>
                                 <span class="font-bold text-slate-900 text-sm text-[#881337]">
-                                    <span x-text="totalLitres"></span> Litres Kumbh Ganga Jal
+                                    <span x-text="totalLitres"></span> Litres Kumbh 2027 Ganga Jal
                                     (<span x-text="quantityCount"></span>x <span x-text="currentPackage.name"></span>)
                                 </span>
                             </div>
@@ -434,7 +354,7 @@
 
                     <!-- Trust Guarantees & Devotee FAQ Accordion -->
                     <div class="bg-white rounded-2xl p-6 sm:p-7 border border-amber-200/80 shadow-xs space-y-4">
-                        <h3 class="text-base font-bold text-slate-900">Devotee Guarantees & Kumbh FAQs</h3>
+                        <h3 class="text-base font-bold text-slate-900">Devotee Guarantees &amp; Kumbh 2027 FAQs</h3>
 
                         <div class="divide-y divide-slate-100 text-xs">
                             <div class="py-3 space-y-1">
@@ -442,8 +362,8 @@
                                     or picked up?</h4>
                                 <p class="text-slate-600 leading-relaxed">
                                     If you are visiting Haridwar and staying at any hotel, dharamshala, or ashram, our
-                                    dedicated Sewa team will visit your location to safely collect your holy Kumbh
-                                    water. We also provide direct sacred collection during auspicious snan muhurats on
+                                    dedicated Sewa team will visit your location to safely collect your holy Kumbh 2027
+                                    Ganga Jal. We also provide direct sacred collection during auspicious snan muhurats on
                                     your behalf, sealed in certified containers and delivered safely to your home
                                     address.
                                 </p>
@@ -479,9 +399,9 @@
                         <div style="background-color: #380B12; background-image: linear-gradient(135deg, #25050A 0%, #380B12 50%, #881337 100%); color: #ffffff;"
                             class="bg-[#380B12] text-white p-5 sm:p-6 text-center space-y-1">
                             <span class="inline-block text-xs font-bold uppercase tracking-wider text-amber-300"
-                                style="color: #FCD34D;">Haridwar Kumbh Sewa</span>
-                            <h2 class="text-lg sm:text-xl font-extrabold text-white" style="color: #FFFFFF;">Book Kumbh
-                                Water Collection</h2>
+                                style="color: #FCD34D;">Haridwar Kumbh 2027 Sewa</span>
+                            <h2 class="text-lg sm:text-xl font-extrabold text-white" style="color: #FFFFFF;">Request
+                                Kumbh 2027 Ganga Jal Collection</h2>
                             <p class="text-xs text-amber-100 font-medium" style="color: #FEF3C7;">Fill your details
                                 below. Our Sewa coordinator will confirm promptly.</p>
                         </div>
@@ -494,10 +414,6 @@
                             <!-- Hidden Form inputs synced with Alpine.js -->
                             <input type="hidden" name="package_id" :value="selectedPackageId">
                             <input type="hidden" name="quantity_count" :value="quantityCount">
-                            <input type="hidden" name="payment_method" :value="paymentMethod">
-                            <input type="hidden" name="razorpay_payment_id" :value="razorpayPaymentId">
-                            <input type="hidden" name="razorpay_order_id" :value="razorpayOrderId">
-                            <input type="hidden" name="razorpay_signature" :value="razorpaySignature">
 
                             <!-- Section 1: Devotee Contact Details -->
                             <div class="space-y-3">
@@ -676,59 +592,15 @@
                                 </div>
                                 <div
                                     class="pt-2 border-t border-amber-200 flex items-center justify-between font-bold text-sm">
-                                    <span class="text-slate-900">Total Seva Contribution:</span>
+                                    <span class="text-slate-900">Estimated Package Value:</span>
                                     <span class="text-[#881337] text-base font-black">₹<span
                                             x-text="totalPrice"></span>/-</span>
                                 </div>
                             </div>
 
-                            <!-- Section 5: Choose Payment Gateway / Method -->
-                            <div class="space-y-3 pt-2">
-                                <div
-                                    class="flex items-center gap-2 text-slate-900 font-bold pb-1 border-b border-slate-100">
-                                    <span
-                                        class="w-5 h-5 rounded-full bg-amber-100 text-[#881337] flex items-center justify-center text-[10px]">5</span>
-                                    <span>Payment Method (Razorpay Gateway)</span>
-                                </div>
-
-                                <div class="space-y-2">
-                                    <!-- Razorpay Online Option -->
-                                    <label
-                                        class="flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition"
-                                        :class="paymentMethod === 'razorpay' ? 'border-[#881337] bg-rose-50/60 shadow-xs' : 'border-slate-200 hover:border-amber-300 bg-white'">
-                                        <input type="radio" x-model="paymentMethod" value="razorpay"
-                                            class="text-[#881337] focus:ring-[#881337]">
-                                        <div class="flex-1 flex items-center justify-between">
-                                            <div>
-                                                <span class="font-bold text-slate-900 block">Pay Online via
-                                                    Razorpay</span>
-                                                <span class="text-[11px] text-slate-500">UPI (GPay, PhonePe, Paytm),
-                                                    Cards, NetBanking</span>
-                                            </div>
-                                            <span
-                                                class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase">Instant</span>
-                                        </div>
-                                    </label>
-
-                                    <!-- Pay on Collection (COD) Option -->
-                                    <label
-                                        class="flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition"
-                                        :class="paymentMethod === 'cod' ? 'border-[#881337] bg-rose-50/60 shadow-xs' : 'border-slate-200 hover:border-amber-300 bg-white'">
-                                        <input type="radio" x-model="paymentMethod" value="cod"
-                                            class="text-[#881337] focus:ring-[#881337]">
-                                        <div class="flex-1 flex items-center justify-between">
-                                            <div>
-                                                <span class="font-bold text-slate-900 block">Pay on Collection (Cash /
-                                                    UPI)</span>
-                                                <span class="text-[11px] text-slate-500">Hand over seva offering when
-                                                    our team collects or delivers</span>
-                                            </div>
-                                            <span
-                                                class="text-[10px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full uppercase">At
-                                                Pickup</span>
-                                        </div>
-                                    </label>
-                                </div>
+                            <!-- Submission Note (No Online Payment Collected) -->
+                            <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-slate-700 leading-relaxed">
+                                <strong class="text-slate-900">Request Submission Only:</strong> No online payment is collected on this form. Our Haridwar Sewa coordinator will contact you to confirm pickup timing and packaging details.
                             </div>
 
                             <!-- Devotee Guarantee Checkbox -->
@@ -742,7 +614,7 @@
                             </div>
 
                             <!-- Submit Button -->
-                            <button type="button" @click="initiateBookingPayment()" :disabled="isProcessing"
+                            <button type="button" @click="submitBooking()" :disabled="isProcessing"
                                 style="background-color: #881337 !important; background-image: linear-gradient(135deg, #B45309 0%, #881337 60%, #70102E 100%) !important; color: #FFFFFF !important;"
                                 :class="isProcessing ? 'opacity-70 cursor-not-allowed' : 'hover:bg-[#70102E] cursor-pointer active:scale-98'"
                                 class="w-full py-3.5 px-4 rounded-xl font-extrabold text-sm sm:text-base text-white bg-[#881337] shadow-lg shadow-amber-900/30 transition transform flex items-center justify-center gap-2">
@@ -752,10 +624,7 @@
                                         <span class="text-lg">🔱</span>
                                         <span class="font-extrabold tracking-wide text-white"
                                             style="color: #FFFFFF !important;">
-                                            <span x-show="paymentMethod === 'razorpay'">Pay ₹<span
-                                                    x-text="totalPrice"></span> via Razorpay &amp; Book</span>
-                                            <span x-show="paymentMethod === 'cod'" x-cloak>Confirm Booking (Pay on
-                                                Collection)</span>
+                                            Submit Ganga Jal Collection Request
                                         </span>
                                         <span class="font-bold text-white" style="color: #FFFFFF !important;">→</span>
                                     </div>
@@ -770,13 +639,13 @@
                                             </path>
                                         </svg>
                                         <span class="font-extrabold tracking-wide text-white"
-                                            style="color: #FFFFFF !important;">Connecting to Razorpay...</span>
+                                            style="color: #FFFFFF !important;">Submitting Request...</span>
                                     </div>
                                 </template>
                             </button>
 
                             <p class="text-center text-[10.5px] text-slate-500 pt-1">
-                                Questions? Call / WhatsApp our Haridwar Kumbh Sewa Helpdesk at
+                                Questions? Call / WhatsApp our Haridwar Kumbh 2027 Sewa Helpdesk at
                                 <a href="tel:{{ preg_replace('/[^0-9+]/', '', $supportPhone) }}"
                                     class="font-bold text-[#881337] hover:underline">{{ $supportPhone }}</a>
                             </p>
@@ -788,7 +657,4 @@
         </section>
 
     </div>
-
-    <!-- Razorpay Checkout Library -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </x-app-layout>

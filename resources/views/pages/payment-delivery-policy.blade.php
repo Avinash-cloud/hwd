@@ -66,12 +66,14 @@
 
             <ol class="list-decimal pl-5 space-y-3 text-slate-700">
                 <li>
-                    <strong>Accepted Payment Modes (Razorpay):</strong> All online payments&mdash;including sacred catalog
-                    orders, {{ $validityYears }}-Year Membership enrolments, monthly subscription auto-debits, Haridwar
-                    Ghat E-Puja bookings, and Kumbh Water Collection bookings&mdash;are processed securely in Indian Rupees
-                    (INR / ₹) via <strong>Razorpay</strong>. Supported methods include UPI, Credit Cards, Debit Cards,
-                    NetBanking, supported digital wallets, and Razorpay Recurring E-Mandates. Cash on Delivery (COD) may
-                    additionally be offered at checkout for eligible standard store orders.
+                    <strong>Accepted Payment Modes (Razorpay):</strong> Online payments via <strong>Razorpay</strong> are
+                    collected strictly for <strong>sacred catalog product orders</strong>,
+                    <strong>{{ $validityYears }}-Year Membership enrolments</strong>, and
+                    <strong>monthly membership subscription auto-debits</strong> in Indian Rupees (INR / ₹). Supported
+                    methods include UPI, Credit Cards, Debit Cards, NetBanking, supported digital wallets, and Razorpay
+                    Recurring E-Mandates. Cash on Delivery (COD) may additionally be offered at checkout for eligible
+                    standard store product orders. Online Puja and Haridwar Kumbh 2027 Ganga Jal Collection forms are accepted
+                    strictly as service request submissions without online payment collection on the website.
                 </li>
                 <li>
                     <strong>Recurring Membership Subscriptions (Razorpay Subscriptions):</strong>

@@ -1,12 +1,12 @@
-<x-admin-layout title="Kumbh Water Collection Leads">
-    <x-slot name="header">Kumbh Water Collection Leads</x-slot>
+<x-admin-layout title="Kumbh 2027 Ganga Jal Collection Leads">
+    <x-slot name="header">Kumbh 2027 Ganga Jal Collection Leads</x-slot>
 
     <!-- Page Header & Filters -->
     <div class="mb-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="text-xl font-semibold text-slate-900 flex items-center gap-2">
-                    <span>Haridwar Kumbh Water Collection Leads</span>
+                    <span>Haridwar Kumbh 2027 Ganga Jal Collection Leads</span>
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                         {{ $counts['total'] }} Total
                     </span>
@@ -16,13 +16,21 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('admin.water-collection-leads.export', array_filter(['status' => request('status'), 'search' => request('search')])) }}"
+                   class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5 shadow-xs">
+                    <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>Download Excel</span>
+                </a>
+
                 <a href="{{ route('admin.water-collection-packages.index') }}"
                    class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold rounded-lg transition flex items-center gap-1.5">
                     <svg class="w-4 h-4 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>Manage Water Pricing & Tiers</span>
+                    <span>Manage Ganga Jal Pricing & Tiers</span>
                 </a>
 
                 <!-- Search Form -->
@@ -182,15 +190,15 @@
                             <td class="py-3 px-4 whitespace-nowrap">
                                 <div class="font-extrabold text-slate-900">₹{{ number_format($lead->total_price, 2) }}</div>
                                 <div class="mt-0.5">
-                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border uppercase tracking-wider {{ $lead->payment_status_badge_classes }}">
-                                        @if($lead->payment_status === 'paid')
-                                            ✓ Paid (Razorpay)
-                                        @elseif($lead->payment_status === 'cod')
-                                            COD (At Pickup)
-                                        @else
-                                            {{ ucfirst($lead->payment_status ?? 'Pending') }}
-                                        @endif
-                                    </span>
+                                    @if($lead->payment_status === 'paid')
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border uppercase tracking-wider {{ $lead->payment_status_badge_classes }}">
+                                            ✓ Paid (Legacy)
+                                        </span>
+                                    @else
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border uppercase tracking-wider bg-slate-100 text-slate-700 border-slate-200">
+                                            Request Only
+                                        </span>
+                                    @endif
                                 </div>
                             </td>
 
@@ -226,7 +234,7 @@
                             <td colspan="8" class="py-8 text-center text-slate-500">
                                 <div class="space-y-1">
                                     <span class="block text-xl">🌊</span>
-                                    <span class="font-medium">No Kumbh water collection leads found.</span>
+                                    <span class="font-medium">No Kumbh 2027 Ganga Jal collection leads found.</span>
                                     @if(request('search') || request('status'))
                                         <p class="text-xs text-slate-400">Try clearing your search query or status filter.</p>
                                     @endif

@@ -55,12 +55,10 @@ Route::get('/gallery', [GalleryController::class, 'index'])->name('gallery.index
 
 // Sacred Online Puja & Vedic Rituals
 Route::get('/online-puja', [PageController::class, 'onlinePuja'])->name('online-puja');
-Route::post('/online-puja/razorpay-order', [PageController::class, 'createRazorpayOrder'])->name('online-puja.razorpay.order');
 Route::post('/online-puja/book', [PageController::class, 'submitOnlinePujaBooking'])->name('online-puja.book');
 
 // Haridwar Kumbh Water Collection Service
 Route::get('/water-collection', [WaterCollectionController::class, 'index'])->name('water-collection');
-Route::post('/water-collection/razorpay-order', [WaterCollectionController::class, 'createRazorpayOrder'])->name('water-collection.razorpay.order');
 Route::post('/water-collection', [WaterCollectionController::class, 'store'])->name('water-collection.store');
 Route::get('/water-collection/confirmed/{lead_number}', [WaterCollectionController::class, 'confirmed'])->name('water-collection.confirmed');
 
@@ -210,6 +208,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         ->names('bulk-inquiries');
 
     // Haridwar Kumbh Water Collection Leads & Dynamic Pricing Packages
+    Route::get('/water-collection-leads/export', [AdminWaterCollectionLeadController::class, 'export'])
+        ->name('water-collection-leads.export');
     Route::resource('/water-collection-leads', AdminWaterCollectionLeadController::class)
         ->only(['index', 'show', 'update', 'destroy'])
         ->parameters(['water-collection-leads' => 'lead'])
