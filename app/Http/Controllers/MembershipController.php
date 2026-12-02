@@ -253,6 +253,11 @@ class MembershipController extends Controller
         $shippingRate = (float) SiteSetting::get('shipping_charge', 149);
 
         $paymentMethod = $request->input('payment_method', 'razorpay_subscription');
+
+        if ($paymentMethod === 'mock' && ! $this->razorpayService->isDummy()) {
+            return redirect()->back()->withInput()->with('error', 'Sandbox test payments are disabled. Please complete payment via Razorpay.');
+        }
+
         $paymentId = $request->input('razorpay_payment_id', 'pay_HB_MEM_'.Str::random(10));
         $subscriptionId = $request->input('razorpay_subscription_id');
         $razorpayOrderId = $request->input('razorpay_order_id');

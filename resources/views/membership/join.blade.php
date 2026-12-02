@@ -32,16 +32,6 @@
                      return;
                  }
 
-                 if (this.paymentMethod === 'mock') {
-                     this.paymentId = 'pay_HB_MEM_' + Math.random().toString(36).substring(2, 10).toUpperCase();
-                     this.subscriptionId = 'sub_mock_' + Math.random().toString(36).substring(2, 14);
-                     this.signature = 'mock_signature';
-                     this.$nextTick(() => {
-                         document.getElementById('membership-form').submit();
-                     });
-                     return;
-                 }
-
                  this.isProcessing = true;
 
                  // Create Razorpay subscription mandate & order
@@ -377,20 +367,14 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Select Payment Gateway</label>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Payment Gateway</label>
                                     <div class="space-y-2 text-xs">
-                                        <label class="flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition"
-                                               :class="paymentMethod === 'razorpay' ? 'border-[#D97706] bg-amber-50/60 font-bold' : 'border-slate-200 hover:bg-slate-50'">
+                                        <label class="flex items-center gap-2 p-2.5 border border-[#D97706] bg-amber-50/60 font-bold rounded-xl cursor-pointer transition">
                                             <input type="radio" x-model="paymentMethod" value="razorpay" class="text-[#D97706] focus:ring-[#D97706]">
                                             <div class="flex items-center justify-between w-full">
                                                 <span class="text-slate-800">Razorpay Subscriptions (AutoPay UPI, Cards)</span>
                                                 <span class="text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-bold">Auto-Debit</span>
                                             </div>
-                                        </label>
-                                        <label class="flex items-center gap-2 p-2.5 border rounded-xl cursor-pointer transition"
-                                               :class="paymentMethod === 'mock' ? 'border-[#D97706] bg-amber-50/60 font-bold' : 'border-slate-200 hover:bg-slate-50'">
-                                            <input type="radio" x-model="paymentMethod" value="mock" class="text-[#D97706] focus:ring-[#D97706]">
-                                            <span class="text-slate-700">Sandbox Instant Activation (Testing)</span>
                                         </label>
                                     </div>
                                 </div>

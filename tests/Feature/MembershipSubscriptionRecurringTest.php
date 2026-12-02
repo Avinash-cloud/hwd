@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -66,6 +67,8 @@ class MembershipSubscriptionRecurringTest extends TestCase
         $response->assertSee('renews automatically');
         $response->assertDontSee('payable by the 5th');
         $response->assertDontSee('₹85 + GST');
+        $response->assertDontSee('Sandbox Instant Activation');
+        $response->assertDontSee('value="mock"', false);
     }
 
     public function test_devotee_can_create_razorpay_subscription_order(): void
@@ -141,6 +144,31 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'event' => 'subscription_activated',
             'payment_id' => 'pay_test_mem_001',
         ]);
+    }
+
+    public function test_mock_payment_method_is_rejected_when_razorpay_is_not_in_dummy_mode(): void
+    {
+        $this->partialMock(RazorpayService::class, function ($mock): void {
+            $mock->shouldReceive('isDummy')->andReturn(false);
+        });
+
+        $user = User::factory()->create(['phone' => '9876543210']);
+
+        $response = $this->actingAs($user)
+            ->from(route('membership.join'))
+            ->post(route('membership.subscribe'), [
+                'terms_accepted' => '1',
+                'payment_method' => 'mock',
+                'shipping_phone' => '9876543210',
+                'shipping_address' => 'House 108, Sacred Vihar, Kankhal',
+                'shipping_city' => 'Haridwar',
+                'shipping_state' => 'Uttarakhand',
+                'shipping_pincode' => '249408',
+            ]);
+
+        $response->assertRedirect(route('membership.join'));
+        $response->assertSessionHas('error');
+        $this->assertSame(0, Membership::where('user_id', $user->id)->count());
     }
 
     public function test_razorpay_webhook_creates_monthly_order_on_subscription_charged(): void
