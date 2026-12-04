@@ -134,7 +134,7 @@
                     </span> -->
                 </div>
 
-                <div class="grid grid-cols-1 {{ $batch?->image_url ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-4">
+                <div class="grid grid-cols-1 {{ $batch?->image_url ? 'md:grid-cols-1' : 'md:grid-cols-1' }} gap-4">
                     @if ($batch?->image_url)
                         <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
                             <img src="{{ $batch->image_url }}"
