@@ -128,10 +128,10 @@
                         </svg>
                         <span>Verified Collection Origin · Sacred Haridwar Ghat</span>
                     </h3>
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 w-fit">
+                    <!-- <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 w-fit">
                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                         GPS Certified: 29.9567° N, 78.1708° E
-                    </span>
+                    </span> -->
                 </div>
 
                 <div class="grid grid-cols-1 {{ $batch?->image_url ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-4">
@@ -145,7 +145,7 @@
                             </div>
                         </div>
                     @endif
-                    <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
+                    <!-- <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
                         <img src="{{ asset('images/haridwar-panorama-clocktower.jpg') }}"
                              alt="Sacred Haridwar Collection Ghat"
                              class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
@@ -160,7 +160,7 @@
                         <div class="absolute bottom-2 left-2 px-2.5 py-1 bg-sky-950/80 text-white text-[11px] font-bold rounded-lg backdrop-blur-xs">
                             Pristine Living Maa Ganga Stream
                         </div>
-                    </div>
+                    </div> -->
                 </div>
             </div>
 
