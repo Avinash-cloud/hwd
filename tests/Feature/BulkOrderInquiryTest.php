@@ -158,9 +158,9 @@ class BulkOrderInquiryTest extends TestCase
         $this->assertEquals('quoted', $inquiry->fresh()->status);
         $this->assertEquals('Quoted wholesale price at Rs 280/unit including transport.', $inquiry->fresh()->admin_notes);
 
-        // 5. Admin can delete inquiry
+        // 5. Admin can delete inquiry (soft delete)
         $deleteRes = $this->actingAs($admin)->delete("/admin/bulk-inquiries/{$inquiry->id}");
         $deleteRes->assertRedirect(route('admin.bulk-inquiries.index'));
-        $this->assertDatabaseMissing('bulk_order_inquiries', ['id' => $inquiry->id]);
+        $this->assertSoftDeleted('bulk_order_inquiries', ['id' => $inquiry->id]);
     }
 }

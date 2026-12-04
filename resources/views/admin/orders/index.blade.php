@@ -155,12 +155,29 @@
                         <option value="confirmed">Mark Confirmed (Deduct Stock)</option>
                         <option value="batched">Mark Batched</option>
                         <option value="dispatched">Mark Dispatched</option>
+                        <option value="in_transit">Mark In Transit</option>
+                        <option value="out_for_delivery">Mark Out for Delivery</option>
                         <option value="delivered">Mark Delivered</option>
                         <option value="cancelled">Mark Cancelled (Restore Stock)</option>
                     </select>
                     <button type="submit"
                         class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg transition">
                         Update Status
+                    </button>
+                </form>
+
+                <span class="text-amber-300 hidden sm:inline">|</span>
+
+                <!-- Bulk Soft-Delete Form -->
+                <form method="POST" action="{{ route('admin.orders.bulkUpdate') }}" class="flex items-center gap-1.5" onsubmit="return confirm('Move selected orders to Trash? You can restore them anytime.')">
+                    @csrf
+                    <input type="hidden" name="bulk_action" value="delete">
+                    <template x-for="id in selectedOrders" :key="'d_'+id">
+                        <input type="hidden" name="order_ids[]" :value="id">
+                    </template>
+                    <button type="submit"
+                        class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-medium rounded-lg transition">
+                        Delete Selected
                     </button>
                 </form>
 
@@ -342,10 +359,10 @@
                                             class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">
                                             Batched
                                         </span>
-                                    @elseif ($o->order_status === 'dispatched')
+                                    @elseif (in_array($o->order_status, ['dispatched', 'in_transit', 'out_for_delivery']))
                                         <span
                                             class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-50 text-sky-700 border border-sky-200">
-                                            Dispatched
+                                            {{ str_replace('_', ' ', $o->order_status) }}
                                         </span>
                                     @elseif ($o->order_status === 'delivered')
                                         <span
@@ -375,6 +392,13 @@
                                         class="text-slate-500 hover:text-slate-800 font-medium">
                                         Slip ↗
                                     </a>
+                                    <form method="POST" action="{{ route('admin.orders.destroy', $o->id) }}" class="inline" onsubmit="return confirm('Move order #{{ addslashes($o->order_number) }} to Trash?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-rose-600 hover:text-rose-700 font-medium">
+                                            Delete
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         @empty

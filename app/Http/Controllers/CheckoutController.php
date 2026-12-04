@@ -311,63 +311,80 @@ class CheckoutController extends Controller
         $qrToken = 'HB-QR-'.Str::uuid()->toString();
         $attributionFields = $this->metaAttribution->getDbAttributionFields($request, $user);
 
-        $order = Order::create([
-            'order_number' => $orderNumber,
-            'user_id' => $user?->id,
-            'guest_email' => $guestEmail,
-            'batch_id' => $batch?->id,
-            'subtotal' => $cartDetails['subtotal'],
-            'total_taxable_amount' => $cartDetails['total_taxable_amount'] ?? 0.00,
-            'total_gst_amount' => $cartDetails['total_gst_amount'] ?? 0.00,
-            'cgst_amount' => $cartDetails['cgst_amount'] ?? 0.00,
-            'sgst_amount' => $cartDetails['sgst_amount'] ?? 0.00,
-            'igst_amount' => $cartDetails['igst_amount'] ?? 0.00,
-            'discount_amount' => $cartDetails['discount'],
-            'coupon_code' => $cartDetails['coupon_code'],
-            'coupon_discount' => $cartDetails['coupon_discount'],
-            'shipping_amount' => $cartDetails['shipping'],
-            'total_amount' => $cartDetails['total'],
-            'payment_method' => $paymentMethod,
-            'payment_status' => $paymentStatus,
-            'payment_id' => $paymentId,
-            'order_status' => 'new',
-            'inventory_deducted' => false,
-            'qr_token' => $qrToken,
-            'shipping_address' => $shippingAddress,
-            'customer_notes' => $request->input('customer_notes'),
-            ...$attributionFields,
-        ]);
-
-        // If user is authenticated, link any prior guest orders that matched this email
-        if ($user) {
-            Order::whereNull('user_id')
-                ->where('guest_email', $user->email)
-                ->update(['user_id' => $user->id, 'guest_email' => null]);
-        }
-
-        // Increment coupon usage count if coupon was used
-        if ($cartDetails['coupon_code']) {
-            Coupon::where('code', $cartDetails['coupon_code'])->increment('used_count');
-        }
-
-        // Create Order Items with variants and GST details
-        foreach ($cartDetails['items'] as $item) {
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $item['product']->id,
-                'variant_id' => $item['variant_id'] ?? null,
-                'product_name' => $item['product']->name,
-                'variant_name' => $item['variant_name'] ?? null,
-                'hsn_code' => $item['hsn_code'] ?? '22019010',
-                'gst_percentage' => $item['gst_percentage'] ?? 18.00,
-                'taxable_amount' => $item['taxable_amount'] ?? 0.00,
-                'gst_amount' => $item['gst_amount'] ?? 0.00,
-                'unit_price' => $item['unit_price'],
-                'quantity' => $item['quantity'],
-                'total_price' => $item['line_total'],
-                'is_free_monthly_bottle' => $item['has_free_bottle'],
+        $order = OrderMailService::withoutCreatedNotification(function () use (
+            $orderNumber,
+            $user,
+            $guestEmail,
+            $batch,
+            $cartDetails,
+            $paymentMethod,
+            $paymentStatus,
+            $paymentId,
+            $qrToken,
+            $shippingAddress,
+            $request,
+            $attributionFields
+        ): Order {
+            $createdOrder = Order::create([
+                'order_number' => $orderNumber,
+                'user_id' => $user?->id,
+                'guest_email' => $guestEmail,
+                'batch_id' => $batch?->id,
+                'subtotal' => $cartDetails['subtotal'],
+                'total_taxable_amount' => $cartDetails['total_taxable_amount'] ?? 0.00,
+                'total_gst_amount' => $cartDetails['total_gst_amount'] ?? 0.00,
+                'cgst_amount' => $cartDetails['cgst_amount'] ?? 0.00,
+                'sgst_amount' => $cartDetails['sgst_amount'] ?? 0.00,
+                'igst_amount' => $cartDetails['igst_amount'] ?? 0.00,
+                'discount_amount' => $cartDetails['discount'],
+                'coupon_code' => $cartDetails['coupon_code'],
+                'coupon_discount' => $cartDetails['coupon_discount'],
+                'shipping_amount' => $cartDetails['shipping'],
+                'total_amount' => $cartDetails['total'],
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
+                'payment_id' => $paymentId,
+                'order_status' => 'new',
+                'inventory_deducted' => false,
+                'qr_token' => $qrToken,
+                'shipping_address' => $shippingAddress,
+                'customer_notes' => $request->input('customer_notes'),
+                ...$attributionFields,
             ]);
-        }
+
+            // If user is authenticated, link any prior guest orders that matched this email
+            if ($user) {
+                Order::whereNull('user_id')
+                    ->where('guest_email', $user->email)
+                    ->update(['user_id' => $user->id, 'guest_email' => null]);
+            }
+
+            // Increment coupon usage count if coupon was used
+            if ($cartDetails['coupon_code']) {
+                Coupon::where('code', $cartDetails['coupon_code'])->increment('used_count');
+            }
+
+            // Create Order Items with variants and GST details
+            foreach ($cartDetails['items'] as $item) {
+                OrderItem::create([
+                    'order_id' => $createdOrder->id,
+                    'product_id' => $item['product']->id,
+                    'variant_id' => $item['variant_id'] ?? null,
+                    'product_name' => $item['product']->name,
+                    'variant_name' => $item['variant_name'] ?? null,
+                    'hsn_code' => $item['hsn_code'] ?? '22019010',
+                    'gst_percentage' => $item['gst_percentage'] ?? 18.00,
+                    'taxable_amount' => $item['taxable_amount'] ?? 0.00,
+                    'gst_amount' => $item['gst_amount'] ?? 0.00,
+                    'unit_price' => $item['unit_price'],
+                    'quantity' => $item['quantity'],
+                    'total_price' => $item['line_total'],
+                    'is_free_monthly_bottle' => $item['has_free_bottle'],
+                ]);
+            }
+
+            return $createdOrder;
+        });
 
         // Auto-book shipment with NimbusPost aggregator if configured
         if (config('services.nimbuspost.auto_create_shipment', true)) {

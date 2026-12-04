@@ -85,12 +85,17 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
             <div class="bg-slate-50/70 border border-slate-200 rounded-xl p-4">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">Billed To (Devotee Member)</span>
-                <p class="font-bold text-sm text-slate-900">{{ $membership->user->name }}</p>
-                <p class="text-slate-600 mt-1">{{ $membership->user->email }}</p>
-                @if ($membership->user->phone)
-                    <p class="text-slate-600">{{ $membership->user->phone }}</p>
+                @if ($membership->user)
+                    <p class="font-bold text-sm text-slate-900">{{ $membership->user->name }}</p>
+                    <p class="text-slate-600 mt-1">{{ $membership->user->email }}</p>
+                    @if ($membership->user->phone)
+                        <p class="text-slate-600">{{ $membership->user->phone }}</p>
+                    @endif
+                    <p class="text-[11px] text-slate-400 mt-2 font-mono">Member ID: HB-USR-{{ str_pad((string) $membership->user->id, 5, '0', STR_PAD_LEFT) }}</p>
+                @else
+                    <p class="font-bold text-sm text-slate-500 italic">Deleted Member Account</p>
+                    <p class="text-[11px] text-slate-400 mt-2 font-mono">Member ID: HB-USR-{{ str_pad((string) $membership->user_id, 5, '0', STR_PAD_LEFT) }}</p>
                 @endif
-                <p class="text-[11px] text-slate-400 mt-2 font-mono">Member ID: HB-USR-{{ str_pad((string) $membership->user->id, 5, '0', STR_PAD_LEFT) }}</p>
             </div>
 
             <div class="bg-amber-50/50 border border-amber-200 rounded-xl p-4">

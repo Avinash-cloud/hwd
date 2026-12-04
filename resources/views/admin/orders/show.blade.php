@@ -60,6 +60,14 @@
                 </svg>
                 <span>Print Packing Slip ↗</span>
             </a>
+
+            <form method="POST" action="{{ route('admin.orders.destroy', $order->id) }}" class="inline" onsubmit="return confirm('Move order #{{ addslashes($order->order_number) }} to Trash?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-medium transition">
+                    Delete Order
+                </button>
+            </form>
         </div>
     </div>
 
@@ -100,11 +108,13 @@
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase
                         {{ $order->order_status === 'new' ? 'bg-amber-500 text-white' : '' }}
+                        {{ $order->order_status === 'placed' ? 'bg-amber-100 text-amber-800 border border-amber-200' : '' }}
                         {{ $order->order_status === 'confirmed' ? 'bg-blue-50 text-blue-700 border border-blue-200' : '' }}
-                        {{ $order->order_status === 'dispatched' ? 'bg-sky-50 text-sky-700 border border-sky-200' : '' }}
+                        {{ $order->order_status === 'batched' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : '' }}
+                        {{ in_array($order->order_status, ['dispatched', 'in_transit', 'out_for_delivery']) ? 'bg-sky-50 text-sky-700 border border-sky-200' : '' }}
                         {{ $order->order_status === 'delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : '' }}
                         {{ $order->order_status === 'cancelled' ? 'bg-rose-50 text-rose-700 border border-rose-200' : '' }}">
-                        {{ $order->order_status }}
+                        {{ str_replace('_', ' ', $order->order_status) }}
                     </span>
                 </div>
 
@@ -116,9 +126,12 @@
                             <label class="block font-medium text-slate-700 mb-1">Order Status *</label>
                             <select name="order_status" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:border-amber-600 focus:ring-1 focus:ring-amber-600">
                                 <option value="new" {{ $order->order_status === 'new' ? 'selected' : '' }}>New Order (Pending Review)</option>
+                                <option value="placed" {{ $order->order_status === 'placed' ? 'selected' : '' }}>Placed</option>
                                 <option value="confirmed" {{ $order->order_status === 'confirmed' ? 'selected' : '' }}>Confirmed (Auto-Deduct Stock)</option>
                                 <option value="batched" {{ $order->order_status === 'batched' ? 'selected' : '' }}>Batched</option>
-                                <option value="dispatched" {{ $order->order_status === 'dispatched' ? 'selected' : '' }}>Dispatched (In Transit)</option>
+                                <option value="dispatched" {{ $order->order_status === 'dispatched' ? 'selected' : '' }}>Dispatched</option>
+                                <option value="in_transit" {{ $order->order_status === 'in_transit' ? 'selected' : '' }}>In Transit</option>
+                                <option value="out_for_delivery" {{ $order->order_status === 'out_for_delivery' ? 'selected' : '' }}>Out for Delivery</option>
                                 <option value="delivered" {{ $order->order_status === 'delivered' ? 'selected' : '' }}>Delivered to Devotee</option>
                                 <option value="cancelled" {{ $order->order_status === 'cancelled' ? 'selected' : '' }}>Cancelled (Auto-Restore Stock)</option>
                             </select>

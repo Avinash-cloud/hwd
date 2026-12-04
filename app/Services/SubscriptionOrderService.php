@@ -43,8 +43,9 @@ class SubscriptionOrderService
             return null;
         }
 
-        // Dedup check: skip if order already exists for this subscription + billing period
-        $existingOrder = Order::where('membership_subscription_id', $subscription->id)
+        // Dedup check: skip if order already exists for this subscription + billing period (including soft-deleted)
+        $existingOrder = Order::withTrashed()
+            ->where('membership_subscription_id', $subscription->id)
             ->where('billing_period', $billingPeriod)
             ->first();
 
@@ -241,7 +242,12 @@ class SubscriptionOrderService
         }
 
         try {
-            Mail::to($adminEmail)->send(new AdminSubscriptionAlertMail(
+            $pendingMail = Mail::to($adminEmail);
+            if ($cc = OrderMailService::alwaysCcEmail()) {
+                $pendingMail->cc($cc);
+            }
+
+            $pendingMail->send(new AdminSubscriptionAlertMail(
                 alertSubject: $subject,
                 subscription: $subscription,
                 order: $order,

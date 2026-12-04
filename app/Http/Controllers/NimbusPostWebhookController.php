@@ -100,97 +100,43 @@ class NimbusPostWebhookController extends Controller
             'courier_name' => $courierName,
             'timestamp' => $timestamp,
         ];
-        $order->tracking_history = $history;
-        $order->nimbuspost_status = $currentStatus;
+
+        $trackingAttributes = [
+            'tracking_history' => $history,
+            'nimbuspost_status' => $currentStatus,
+        ];
 
         if ($courierName && empty($order->courier_name)) {
-            $order->courier_name = $courierName;
+            $trackingAttributes['courier_name'] = $courierName;
         }
 
         if ($awb && empty($order->awb_number)) {
-            $order->awb_number = $awb;
+            $trackingAttributes['awb_number'] = $awb;
             if (empty($order->tracking_number)) {
-                $order->tracking_number = $awb;
+                $trackingAttributes['tracking_number'] = $awb;
             }
         }
 
-        $normalizedStatus = strtolower(trim((string) $currentStatus));
+        $transitionedTo = $this->nimbusPostService->applyCourierTrackingStatus(
+            order: $order,
+            inventoryService: $this->inventoryService,
+            currentStatus: (string) $currentStatus,
+            statusCode: $statusCode,
+            attributes: $trackingAttributes,
+            remarks: (string) $remarks
+        );
 
-        // Event: Dispatched / In Transit
-        if (
-            str_contains($normalizedStatus, 'transit') ||
-            str_contains($normalizedStatus, 'picked') ||
-            str_contains($normalizedStatus, 'dispatched') ||
-            str_contains($normalizedStatus, 'shipped') ||
-            in_array($statusCode, ['IT', 'PICKED_UP', 'IN_TRANSIT', 'DISPATCHED'])
-        ) {
-            $wasAlreadyDispatched = in_array($order->order_status, ['dispatched', 'in_transit', 'delivered']);
-
-            if (! $wasAlreadyDispatched) {
-                $order->order_status = 'dispatched';
-                if (! $order->dispatched_at) {
-                    $order->dispatched_at = now();
-                }
-
-                $this->orderMailService->sendOrderDispatched($order);
-            }
+        if ($transitionedTo === 'out_for_delivery') {
+            Cache::put('order_ofd_mail_sent_'.$order->id, true, now()->addDays(7));
         }
 
-        // Event: Out for Delivery
-        if (
-            str_contains($normalizedStatus, 'out for delivery') ||
-            str_contains($normalizedStatus, 'out_for_delivery') ||
-            in_array($statusCode, ['OFD', 'OUT_FOR_DELIVERY'])
-        ) {
-            $ofdCacheKey = 'order_ofd_mail_sent_'.$order->id;
-            if (! Cache::has($ofdCacheKey)) {
-                Cache::put($ofdCacheKey, true, now()->addDays(7));
-                $this->orderMailService->sendOrderOutForDelivery($order);
-            }
-        }
-
-        // Event: Delivered
-        if (
-            str_contains($normalizedStatus, 'delivered') && ! str_contains($normalizedStatus, 'rto') ||
-            in_array($statusCode, ['DEL', 'DELIVERED'])
-        ) {
-            $wasAlreadyDelivered = $order->order_status === 'delivered';
-
-            $order->order_status = 'delivered';
-            if (! $order->delivered_at) {
-                $order->delivered_at = now();
-            }
-
-            if (! $wasAlreadyDelivered) {
-                $this->orderMailService->sendOrderDelivered($order);
-            }
-        }
-
-        // Event: Cancelled / RTO
-        if (
-            str_contains($normalizedStatus, 'cancel') ||
-            str_contains($normalizedStatus, 'rto') ||
-            in_array($statusCode, ['CAN', 'CANCELLED', 'RTO'])
-        ) {
-            if ($order->order_status !== 'cancelled') {
-                $this->inventoryService->syncStatus($order, 'cancelled');
-                $order->order_status = 'cancelled';
-                $order->cancelled_at = now();
-                $order->cancellation_reason = 'Cancelled via courier status update: '.($remarks ?: $currentStatus);
-
-                $this->orderMailService->sendOrderCancelled($order, $order->cancellation_reason);
-            }
-        }
-
-        $order->save();
-
-        Log::info("NimbusPost Webhook processed successfully for Order #{$order->order_number} (Status: {$order->order_status})");
+        Log::info("NimbusPost Webhook processed successfully for Order #{$order->order_number} (Status: {$order->fresh()->order_status})");
 
         return response()->json([
             'status' => true,
             'message' => 'NimbusPost webhook processed successfully.',
             'order_number' => $order->order_number,
-            'order_status' => $order->order_status,
+            'order_status' => $order->fresh()->order_status,
         ], 200);
     }
 }

@@ -158,7 +158,7 @@ class AdminUserController extends Controller
     }
 
     /**
-     * Remove the specified admin user.
+     * Soft-delete the specified admin user (role assignments preserved for restoration).
      */
     public function destroy(Request $request, User $admin): RedirectResponse
     {
@@ -168,13 +168,12 @@ class AdminUserController extends Controller
             return back()->with('error', 'You cannot delete your own administrative account.');
         }
 
-        if ($admin->id === 1) {
-            return back()->with('error', 'The primary root super admin cannot be deleted.');
-        }
-
-        $admin->roles()->detach();
+        $name = $admin->name;
         $admin->delete();
 
-        return redirect()->route('admin.admins.index')->with('success', "Admin user '{$admin->name}' removed.");
+        return redirect()->route('admin.admins.index')->with(
+            'success',
+            "Admin user '{$name}' moved to Trash and can be restored anytime."
+        );
     }
 }

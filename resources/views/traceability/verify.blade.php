@@ -103,6 +103,18 @@
                             {{ $batch->purity_notes }}
                         </div>
                     @endif
+
+                    @if ($batch?->lab_certificate_url)
+                        <div class="pt-1">
+                            <a href="{{ $batch->lab_certificate_url }}" target="_blank"
+                                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0369A1] hover:bg-sky-800 text-white font-bold text-xs shadow-xs transition">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <span>View Official Lab Certificate</span>
+                            </a>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -122,7 +134,17 @@
                     </span>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 {{ $batch?->image_url ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-4">
+                    @if ($batch?->image_url)
+                        <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
+                            <img src="{{ $batch->image_url }}"
+                                 alt="Batch #{{ $batch->batch_number }} Collection Ghat Photo"
+                                 class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
+                            <div class="absolute bottom-2 left-2 px-2.5 py-1 bg-amber-950/85 text-amber-200 text-[11px] font-bold rounded-lg backdrop-blur-xs">
+                                Batch #{{ $batch->batch_number }} Collection Proof
+                            </div>
+                        </div>
+                    @endif
                     <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
                         <img src="{{ asset('images/haridwar-panorama-clocktower.jpg') }}"
                              alt="Sacred Haridwar Collection Ghat"

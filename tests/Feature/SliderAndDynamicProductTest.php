@@ -185,7 +185,7 @@ class SliderAndDynamicProductTest extends TestCase
         $response = $this->actingAs($this->admin)->delete(route('admin.sliders.destroy', $slider->id));
 
         $response->assertRedirect(route('admin.sliders.index'));
-        $this->assertDatabaseMissing('sliders', [
+        $this->assertSoftDeleted('sliders', [
             'id' => $slider->id,
         ]);
     }

@@ -19,6 +19,7 @@ use App\Services\Meta\MetaAttributionService;
 use App\Services\Meta\MetaConfigService;
 use App\Services\Meta\MetaEventDispatcher;
 use App\Services\Meta\MetaProductCatalogHelper;
+use App\Services\OrderMailService;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Illuminate\Http\JsonResponse;
@@ -374,47 +375,65 @@ class MembershipController extends Controller
         // Month 1 entire order (bottle + shipping) is free as a membership welcome benefit.
         $productGstRate = (float) ($monthlyGangajal->gst_percentage ?? 18.00);
 
-        $order = Order::create([
-            'order_number' => $orderNumber,
-            'user_id' => $user->id,
-            'batch_id' => $batch?->id,
-            'membership_subscription_id' => $subRecord->id,
-            'billing_period' => now()->format('Y-m'),
-            'subtotal' => $productPrice,
-            'total_taxable_amount' => 0.00,
-            'total_gst_amount' => 0.00,
-            'cgst_amount' => 0.00,
-            'sgst_amount' => 0.00,
-            'igst_amount' => 0.00,
-            'discount_amount' => $monthlyDebit,
-            'shipping_amount' => $deliveryCharge,
-            'total_amount' => 0.00,
-            'payment_method' => 'free',
-            'payment_status' => 'paid',
-            'payment_id' => $paymentId,
-            'order_status' => 'confirmed',
-            'inventory_deducted' => false,
-            'qr_token' => $qrToken,
-            'shipping_address' => $shippingAddressArray,
-            'customer_notes' => "Month 1 complimentary Gangajal dispatch — entirely free as Blu Bliss 5-Year Membership welcome benefit (Product ₹{$productPrice} + Delivery ₹{$deliveryCharge} waived).",
-            ...$attributionFields,
-        ]);
-
-        if ($monthlyGangajal) {
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $monthlyGangajal->id,
-                'product_name' => $monthlyGangajal->name,
-                'hsn_code' => $monthlyGangajal->hsn_code ?? '22019010',
-                'gst_percentage' => $productGstRate,
-                'taxable_amount' => 0.00,
-                'gst_amount' => 0.00,
-                'unit_price' => $productPrice,
-                'quantity' => 1,
-                'total_price' => 0.00,
-                'is_free_monthly_bottle' => true,
+        $order = OrderMailService::withoutCreatedNotification(function () use (
+            $orderNumber,
+            $user,
+            $batch,
+            $subRecord,
+            $productPrice,
+            $monthlyDebit,
+            $deliveryCharge,
+            $paymentId,
+            $qrToken,
+            $shippingAddressArray,
+            $attributionFields,
+            $monthlyGangajal,
+            $productGstRate
+        ): Order {
+            $createdOrder = Order::create([
+                'order_number' => $orderNumber,
+                'user_id' => $user->id,
+                'batch_id' => $batch?->id,
+                'membership_subscription_id' => $subRecord->id,
+                'billing_period' => now()->format('Y-m'),
+                'subtotal' => $productPrice,
+                'total_taxable_amount' => 0.00,
+                'total_gst_amount' => 0.00,
+                'cgst_amount' => 0.00,
+                'sgst_amount' => 0.00,
+                'igst_amount' => 0.00,
+                'discount_amount' => $monthlyDebit,
+                'shipping_amount' => $deliveryCharge,
+                'total_amount' => 0.00,
+                'payment_method' => 'free',
+                'payment_status' => 'paid',
+                'payment_id' => $paymentId,
+                'order_status' => 'confirmed',
+                'inventory_deducted' => false,
+                'qr_token' => $qrToken,
+                'shipping_address' => $shippingAddressArray,
+                'customer_notes' => "Month 1 complimentary Gangajal dispatch — entirely free as Blu Bliss 5-Year Membership welcome benefit (Product ₹{$productPrice} + Delivery ₹{$deliveryCharge} waived).",
+                ...$attributionFields,
             ]);
-        }
+
+            if ($monthlyGangajal) {
+                OrderItem::create([
+                    'order_id' => $createdOrder->id,
+                    'product_id' => $monthlyGangajal->id,
+                    'product_name' => $monthlyGangajal->name,
+                    'hsn_code' => $monthlyGangajal->hsn_code ?? '22019010',
+                    'gst_percentage' => $productGstRate,
+                    'taxable_amount' => 0.00,
+                    'gst_amount' => 0.00,
+                    'unit_price' => $productPrice,
+                    'quantity' => 1,
+                    'total_price' => 0.00,
+                    'is_free_monthly_bottle' => true,
+                ]);
+            }
+
+            return $createdOrder;
+        });
 
         // 5. Log subscription activation
         SubscriptionLog::create([
@@ -688,12 +707,14 @@ class MembershipController extends Controller
         ]);
 
         if (! $coveredByPrepaid) {
-            $order = $this->subscriptionOrderService->createOrderForBillingCycle(
-                subscription: $subRecord,
-                billingPeriod: now()->format('Y-m'),
-                amountPaid: $monthlyDebit,
-                paymentId: $paymentId,
-                paymentMethod: $paymentMethod
+            $order = OrderMailService::withoutCreatedNotification(
+                fn (): ?Order => $this->subscriptionOrderService->createOrderForBillingCycle(
+                    subscription: $subRecord,
+                    billingPeriod: now()->format('Y-m'),
+                    amountPaid: $monthlyDebit,
+                    paymentId: $paymentId,
+                    paymentMethod: $paymentMethod
+                )
             );
 
             if ($order) {

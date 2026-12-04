@@ -61,9 +61,10 @@ class ReviewController extends Controller
             'approved_at' => now(),
         ]);
 
-        $review->product->recalculateRating();
+        $review->product?->recalculateRating();
+        $reviewerName = $review->user?->name ?? 'Devotee';
 
-        return back()->with('success', "Review #{$review->id} from {$review->user->name} has been approved and published to storefront.");
+        return back()->with('success', "Review #{$review->id} from {$reviewerName} has been approved and published to storefront.");
     }
 
     /**
@@ -81,7 +82,7 @@ class ReviewController extends Controller
             'admin_notes' => $validated['admin_notes'] ?? 'Rejected by temple moderation.',
         ]);
 
-        $review->product->recalculateRating();
+        $review->product?->recalculateRating();
 
         return back()->with('success', "Review #{$review->id} has been rejected.");
     }
@@ -135,8 +136,8 @@ class ReviewController extends Controller
     {
         $product = $review->product;
         $review->delete();
-        $product->recalculateRating();
+        $product?->recalculateRating();
 
-        return back()->with('success', 'Review deleted successfully.');
+        return back()->with('success', 'Review moved to Trash and can be restored anytime.');
     }
 }

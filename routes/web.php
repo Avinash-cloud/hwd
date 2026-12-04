@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\SliderController as AdminSliderController;
+use App\Http\Controllers\Admin\TrashController as AdminTrashController;
 use App\Http\Controllers\Admin\WaterCollectionLeadController as AdminWaterCollectionLeadController;
 use App\Http\Controllers\Admin\WaterCollectionPackageController as AdminWaterCollectionPackageController;
 use App\Http\Controllers\BlogController;
@@ -171,7 +172,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('gallery', AdminGalleryController::class)->except(['show']);
     Route::post('/gallery/{gallery}/toggle-active', [AdminGalleryController::class, 'toggleActive'])->name('gallery.toggleActive');
 
-    Route::resource('batches', AdminBatchController::class)->except(['show', 'destroy']);
+    Route::post('/batches/bulk-update', [AdminBatchController::class, 'bulkUpdate'])->name('batches.bulkUpdate');
+    Route::resource('batches', AdminBatchController::class);
+    Route::post('/batches/{batch}/status', [AdminBatchController::class, 'updateStatus'])->name('batches.status');
+    Route::post('/batches/{batch}/assign-orders', [AdminBatchController::class, 'assignOrders'])->name('batches.assignOrders');
+    Route::delete('/batches/{batch}/orders/{order}', [AdminBatchController::class, 'unlinkOrder'])->name('batches.unlinkOrder');
+    Route::post('/batches/{batch}/assign-products', [AdminBatchController::class, 'assignProducts'])->name('batches.assignProducts');
+    Route::delete('/batches/{batch}/products/{product}', [AdminBatchController::class, 'unlinkProduct'])->name('batches.unlinkProduct');
+    Route::get('/batches/{batch}/qr-download', [AdminBatchController::class, 'downloadQr'])->name('batches.downloadQr');
+    Route::get('/batches/{batch}/qr-label', [AdminBatchController::class, 'printQrLabel'])->name('batches.printQrLabel');
 
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/bulk-update', [AdminOrderController::class, 'bulkUpdate'])->name('orders.bulkUpdate');
@@ -183,6 +192,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/orders/{order}/nimbus-track', [AdminOrderController::class, 'refreshTracking'])->name('orders.nimbusTrack');
     Route::get('/orders/{order}/label', [AdminOrderController::class, 'downloadLabel'])->name('orders.downloadLabel');
     Route::get('/orders/{order}/packing-slip', [AdminOrderController::class, 'packingSlip'])->name('orders.packingSlip');
+    Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
 
     Route::get('/memberships', [AdminMembershipController::class, 'index'])->name('memberships.index');
     Route::get('/memberships/offline/create', [AdminMembershipController::class, 'createOffline'])->name('memberships.offline.create');
@@ -191,6 +201,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/memberships/offline/import', [AdminMembershipController::class, 'importCsv'])->name('memberships.offline.import');
     Route::post('/memberships/{membership}/dispatch-monthly', [AdminMembershipController::class, 'dispatchMonthly'])->name('memberships.dispatchMonthly');
     Route::post('/memberships/{membership}/toggle', [AdminMembershipController::class, 'toggleStatus'])->name('memberships.toggle');
+    Route::delete('/memberships/{membership}', [AdminMembershipController::class, 'destroy'])->name('memberships.destroy');
     Route::get('/membership-benefits', [AdminMembershipBenefitController::class, 'index'])->name('membership-benefits.index');
     Route::post('/membership-benefits', [AdminMembershipBenefitController::class, 'update'])->name('membership-benefits.update');
 
@@ -236,6 +247,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/meta-tracking', [AdminMetaTrackingController::class, 'index'])->name('meta-tracking.index');
     Route::post('/meta-tracking/test-ping', [AdminMetaTrackingController::class, 'sendTestPing'])->name('meta-tracking.test-ping');
     Route::post('/meta-tracking/{event}/retry', [AdminMetaTrackingController::class, 'retry'])->name('meta-tracking.retry');
+    Route::delete('/meta-tracking/{event}', [AdminMetaTrackingController::class, 'destroy'])->name('meta-tracking.destroy');
+
+    // Trash & Soft-Delete Restoration Center
+    Route::get('/trash', [AdminTrashController::class, 'index'])->name('trash.index');
+    Route::post('/trash/restore-all', [AdminTrashController::class, 'restoreAll'])->name('trash.restoreAll');
+    Route::delete('/trash/empty', [AdminTrashController::class, 'empty'])->name('trash.empty');
+    Route::post('/trash/{type}/{id}/restore', [AdminTrashController::class, 'restore'])->name('trash.restore');
+    Route::delete('/trash/{type}/{id}/force', [AdminTrashController::class, 'forceDelete'])->name('trash.forceDelete');
 
     Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export/{type}', [AdminReportController::class, 'export'])->name('reports.export');

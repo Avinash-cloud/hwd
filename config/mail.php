@@ -116,4 +116,16 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Global "CC" Address
+    |--------------------------------------------------------------------------
+    |
+    | When configured, every outgoing email from the application will have
+    | this address included in the Cc header (without duplicating existing CC).
+    |
+    */
+
+    'always_cc' => env('MAIL_ALWAYS_CC', 'sales@haridwarbliss.com'),
+
 ];

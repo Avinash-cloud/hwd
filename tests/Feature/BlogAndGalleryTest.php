@@ -200,7 +200,7 @@ class BlogAndGalleryTest extends TestCase
         $response = $this->actingAs($this->admin)->delete(route('admin.blogs.destroy', $blog->id));
 
         $response->assertRedirect(route('admin.blogs.index'));
-        $this->assertDatabaseMissing('blogs', ['id' => $blog->id]);
+        $this->assertSoftDeleted('blogs', ['id' => $blog->id]);
     }
 
     public function test_admin_can_manage_gallery_items(): void
@@ -234,7 +234,7 @@ class BlogAndGalleryTest extends TestCase
 
         // Delete
         $this->actingAs($this->admin)->delete(route('admin.gallery.destroy', $item->id));
-        $this->assertDatabaseMissing('gallery_items', ['id' => $item->id]);
+        $this->assertSoftDeleted('gallery_items', ['id' => $item->id]);
     }
 
     public function test_customer_cannot_access_admin_blogs_or_gallery(): void

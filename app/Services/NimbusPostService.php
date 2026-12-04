@@ -772,4 +772,99 @@ class NimbusPostService
 
         return false;
     }
+
+    /**
+     * Resolve local order_status target from a NimbusPost courier status string/code.
+     */
+    public function resolveOrderStatusFromTracking(Order $order, ?string $currentStatus, ?string $statusCode): ?string
+    {
+        $normalizedStatus = strtolower(trim((string) $currentStatus));
+        $normalizedCode = strtoupper(trim((string) $statusCode));
+
+        if (
+            str_contains($normalizedStatus, 'cancel') ||
+            str_contains($normalizedStatus, 'rto') ||
+            in_array($normalizedCode, ['CAN', 'CANCELLED', 'RTO'], true)
+        ) {
+            return $order->order_status !== 'cancelled' ? 'cancelled' : null;
+        }
+
+        if (
+            (str_contains($normalizedStatus, 'delivered') && ! str_contains($normalizedStatus, 'rto')) ||
+            in_array($normalizedCode, ['DEL', 'DELIVERED'], true)
+        ) {
+            return $order->order_status !== 'delivered' ? 'delivered' : null;
+        }
+
+        if (
+            str_contains($normalizedStatus, 'out for delivery') ||
+            str_contains($normalizedStatus, 'out_for_delivery') ||
+            in_array($normalizedCode, ['OFD', 'OUT_FOR_DELIVERY'], true)
+        ) {
+            return ! in_array($order->order_status, ['out_for_delivery', 'delivered', 'cancelled'], true)
+                ? 'out_for_delivery'
+                : null;
+        }
+
+        if (
+            str_contains($normalizedStatus, 'transit') ||
+            str_contains($normalizedStatus, 'picked') ||
+            str_contains($normalizedStatus, 'dispatched') ||
+            str_contains($normalizedStatus, 'shipped') ||
+            in_array($normalizedCode, ['IT', 'PICKED_UP', 'IN_TRANSIT', 'DISPATCHED'], true)
+        ) {
+            return ! in_array($order->order_status, ['dispatched', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'], true)
+                ? 'dispatched'
+                : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Persist courier tracking attributes and sync any resolved order_status transition
+     * so OrderObserver fires notifications once with all metadata populated.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function applyCourierTrackingStatus(
+        Order $order,
+        InventoryService $inventoryService,
+        ?string $currentStatus,
+        ?string $statusCode,
+        array $attributes = [],
+        ?string $remarks = null
+    ): ?string {
+        $targetStatus = $this->resolveOrderStatusFromTracking($order, $currentStatus, $statusCode);
+
+        if ($targetStatus === null) {
+            if (! empty($attributes)) {
+                $order->update($attributes);
+            }
+
+            return null;
+        }
+
+        // Persist tracking checkpoints/AWB first so InventoryService does not save partial order_status changes
+        if (! empty($attributes)) {
+            $order->update($attributes);
+        }
+
+        $inventoryService->syncStatus($order, $targetStatus);
+
+        $statusUpdates = ['order_status' => $targetStatus];
+
+        if (in_array($targetStatus, ['dispatched', 'in_transit', 'out_for_delivery'], true) && ! $order->dispatched_at) {
+            $statusUpdates['dispatched_at'] = now();
+        } elseif ($targetStatus === 'delivered' && ! $order->delivered_at) {
+            $statusUpdates['delivered_at'] = now();
+        } elseif ($targetStatus === 'cancelled') {
+            $statusUpdates['cancelled_at'] = $order->cancelled_at ?? now();
+            $statusUpdates['cancellation_reason'] = 'Cancelled via courier status update: '.($remarks ?: ($currentStatus ?: 'Courier cancelled'));
+        }
+
+        $order->update($statusUpdates);
+
+        return $targetStatus;
+    }
 }

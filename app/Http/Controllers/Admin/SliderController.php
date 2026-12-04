@@ -225,33 +225,16 @@ class SliderController extends Controller
     }
 
     /**
-     * Remove the specified slider from storage.
+     * Soft-delete the specified slider (media files preserved for restoration).
      */
     public function destroy(Slider $slider): RedirectResponse
     {
-        if ($slider->image && Storage::disk('public')->exists($slider->image)) {
-            Storage::disk('public')->delete($slider->image);
-        }
-
-        if ($slider->tablet_image && Storage::disk('public')->exists($slider->tablet_image)) {
-            Storage::disk('public')->delete($slider->tablet_image);
-        }
-
-        if ($slider->mobile_image && Storage::disk('public')->exists($slider->mobile_image)) {
-            Storage::disk('public')->delete($slider->mobile_image);
-        }
-
-        if ($slider->right_image && Storage::disk('public')->exists($slider->right_image)) {
-            Storage::disk('public')->delete($slider->right_image);
-        }
-
-        if ($slider->video_file && Storage::disk('public')->exists($slider->video_file)) {
-            Storage::disk('public')->delete($slider->video_file);
-        }
-
         $slider->delete();
 
-        return redirect()->route('admin.sliders.index')->with('success', 'Homepage slide deleted.');
+        return redirect()->route('admin.sliders.index')->with(
+            'success',
+            'Homepage slide moved to Trash and can be restored anytime.'
+        );
     }
 
     /**

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\MembershipSubscription;
+use App\Models\Order;
 use App\Models\SubscriptionLog;
 use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
+use App\Services\OrderMailService;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Carbon\Carbon;
@@ -113,12 +115,14 @@ class RazorpayWebhookController extends Controller
             return;
         }
 
-        $order = $this->orderService->createOrderForBillingCycle(
-            subscription: $subscription,
-            billingPeriod: $billingPeriod,
-            amountPaid: $amountPaid,
-            paymentId: $paymentId,
-            paymentMethod: 'razorpay_subscription'
+        $order = OrderMailService::withoutCreatedNotification(
+            fn (): ?Order => $this->orderService->createOrderForBillingCycle(
+                subscription: $subscription,
+                billingPeriod: $billingPeriod,
+                amountPaid: $amountPaid,
+                paymentId: $paymentId,
+                paymentMethod: 'razorpay_subscription'
+            )
         );
 
         if ($order) {

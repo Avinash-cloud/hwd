@@ -261,18 +261,35 @@ class MembershipController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $memberName = $membership->user?->name ?? 'Member';
+
         if (! $order) {
-            return back()->with('info', "Monthly dispatch for {$membership->user->name} has already been created for the current billing cycle.");
+            return back()->with('info', "Monthly dispatch for {$memberName} has already been created for the current billing cycle.");
         }
 
-        return back()->with('success', "Monthly Order #{$order->order_number} created and booked with NimbusPost for {$membership->user->name}.");
+        return back()->with('success', "Monthly Order #{$order->order_number} created and booked with NimbusPost for {$memberName}.");
     }
 
     public function toggleStatus(Membership $membership): RedirectResponse
     {
         $newStatus = $membership->status === 'active' ? 'cancelled' : 'active';
         $membership->update(['status' => $newStatus]);
+        $memberName = $membership->user?->name ?? 'Member';
 
-        return back()->with('success', "Membership for {$membership->user->name} marked as {$newStatus}.");
+        return back()->with('success', "Membership for {$memberName} marked as {$newStatus}.");
+    }
+
+    /**
+     * Soft-delete a membership record so it can be restored from Trash.
+     */
+    public function destroy(Membership $membership): RedirectResponse
+    {
+        $invoiceNumber = $membership->resolved_invoice_number;
+        $membership->delete();
+
+        return redirect()->route('admin.memberships.index')->with(
+            'success',
+            "Membership ({$invoiceNumber}) moved to Trash and can be restored anytime."
+        );
     }
 }

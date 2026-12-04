@@ -224,9 +224,11 @@
                 <span class="shrink-0 text-amber-200/60">/</span>
                 <a href="{{ route('products.index') }}" class="hover:text-white transition shrink-0 font-medium">Catalog</a>
                 <span class="shrink-0 text-amber-200/60">/</span>
-                <a href="{{ route('products.index', ['category' => $product->category->slug]) }}"
-                   class="hover:text-white transition capitalize shrink-0 font-medium">{{ $product->category->name }}</a>
-                <span class="shrink-0 text-amber-200/60">/</span>
+                @if ($product->category)
+                    <a href="{{ route('products.index', ['category' => $product->category->slug]) }}"
+                       class="hover:text-white transition capitalize shrink-0 font-medium">{{ $product->category->name }}</a>
+                    <span class="shrink-0 text-amber-200/60">/</span>
+                @endif
                 <span class="text-white font-bold truncate max-w-[140px] sm:max-w-xs shrink-0 drop-shadow-2xs">{{ $product->name }}</span>
             </div>
         </div>
@@ -243,7 +245,7 @@
                 <div class="text-center max-w-4xl mx-auto mb-8 sm:mb-10 px-2">
                     <div class="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1 sm:py-1.5 rounded-full text-xs font-bold bg-[#881337] text-[#FDE68A] border border-amber-300/40 mb-3 shadow-md">
                         <span class="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></span>
-                        <span class="font-serif tracking-wider font-extrabold uppercase">{{ $product->category->name }}</span>
+                        <span class="font-serif tracking-wider font-extrabold uppercase">{{ $product->category?->name ?? 'Sacred Offering' }}</span>
                     </div>
                     <div class="w-full flex justify-center">
                         <h1 class="inline-block text-center text-xl sm:text-3xl lg:text-4xl font-serif font-extrabold text-[#FDE68A] italic bg-[#881337] border border-amber-300/40 px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl sm:rounded-3xl shadow-xl leading-tight text-wrap">
@@ -379,7 +381,7 @@
                             <!-- Category & Ratings -->
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                                 <span class="text-xs font-bold uppercase tracking-widest text-[#881337] font-mono">
-                                    {{ $product->category->name }}
+                                    {{ $product->category?->name ?? 'Sacred Offering' }}
                                 </span>
 
                                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-amber-300/80 rounded-lg text-xs font-bold text-[#3B2314] shrink-0 shadow-2xs">

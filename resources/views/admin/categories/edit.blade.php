@@ -11,9 +11,19 @@
                     Update taxonomy details, image, or circular collection visibility.
                 </p>
             </div>
-            <a href="{{ route('products.index', ['category' => $category->slug]) }}" target="_blank" class="text-xs text-amber-700 hover:text-amber-800 font-medium">
-                View in Store ↗
-            </a>
+            <div class="flex items-center gap-3">
+                <a href="{{ route('products.index', ['category' => $category->slug]) }}" target="_blank" class="text-xs text-amber-700 hover:text-amber-800 font-medium">
+                    View in Store ↗
+                </a>
+                <form method="POST" action="{{ route('admin.categories.destroy', $category) }}"
+                      onsubmit="return confirm('Move category {{ addslashes($category->name) }} to Trash? You can restore it anytime.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition">
+                        Delete Category
+                    </button>
+                </form>
+            </div>
         </div>
 
         <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">

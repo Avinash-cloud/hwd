@@ -82,12 +82,12 @@
                         @php($sub = $m->activeSubscription)
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-3 px-4 font-medium text-slate-900">
-                                <div>{{ $m->user->name }}</div>
+                                <div>{{ $m->user?->name ?? 'Deleted User' }}</div>
                                 <div class="text-[10px] font-mono text-slate-400">{{ $m->resolved_invoice_number }}</div>
                             </td>
                             <td class="py-3 px-4">
-                                <div class="text-slate-700">{{ $m->user->email }}</div>
-                                <div class="text-[11px] text-slate-400">{{ $m->user->phone ?? 'No phone' }}</div>
+                                <div class="text-slate-700">{{ $m->user?->email ?? '—' }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $m->user?->phone ?? 'No phone' }}</div>
                             </td>
                             <td class="py-3 px-4 font-mono font-medium text-slate-900">
                                 <div>₹{{ number_format($m->fee_paid, 2) }}</div>
@@ -147,6 +147,13 @@
                                             class="text-xs {{ $m->status === 'active' ? 'text-slate-500 hover:text-red-600' : 'text-amber-700 hover:text-amber-800' }} font-medium transition"
                                             onclick="return confirm('Toggle status for this member?')">
                                         {{ $m->status === 'active' ? 'Deactivate' : 'Reactivate' }}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.memberships.destroy', $m->id) }}" class="inline" onsubmit="return confirm('Move membership ({{ addslashes($m->resolved_invoice_number) }}) to Trash?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="text-xs text-rose-600 hover:text-rose-700 font-medium transition">
+                                        Delete
                                     </button>
                                 </form>
                             </td>

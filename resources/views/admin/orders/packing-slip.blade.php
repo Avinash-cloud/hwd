@@ -37,10 +37,10 @@
             <div class="grid grid-cols-2 gap-6 text-xs pb-4 border-b border-slate-200">
                 <div>
                     <span class="font-semibold text-slate-400 uppercase text-[10px] block mb-1">Ship To Devotee:</span>
-                    <strong class="font-semibold text-slate-900 block">{{ $order->shipping_address['recipient_name'] ?? $order->user->name }}</strong>
+                    <strong class="font-semibold text-slate-900 block">{{ $order->shipping_address['recipient_name'] ?? $order->user?->name ?? 'Deleted User' }}</strong>
                     <p>{{ $order->shipping_address['address_line1'] ?? '' }} {{ $order->shipping_address['address_line2'] ?? '' }}</p>
                     <p>{{ $order->shipping_address['city'] ?? '' }}, {{ $order->shipping_address['state'] ?? '' }} - {{ $order->shipping_address['postal_code'] ?? '' }}</p>
-                    <p class="pt-1">Phone: {{ $order->shipping_address['phone'] ?? $order->user->phone }}</p>
+                    <p class="pt-1">Phone: {{ $order->shipping_address['phone'] ?? $order->user?->phone ?? 'N/A' }}</p>
                 </div>
 
                 <div class="flex items-center justify-end gap-3 text-right">

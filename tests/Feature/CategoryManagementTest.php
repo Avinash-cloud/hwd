@@ -175,7 +175,7 @@ class CategoryManagementTest extends TestCase
         $this->assertFalse($category->fresh()->is_active);
     }
 
-    public function test_admin_cannot_delete_category_with_products(): void
+    public function test_admin_can_soft_delete_and_restore_category_with_products(): void
     {
         $category = Category::create([
             'name' => 'Protected Category',
@@ -194,11 +194,19 @@ class CategoryManagementTest extends TestCase
 
         $response = $this->actingAs($this->admin)->delete(route('admin.categories.destroy', $category));
 
-        $response->assertSessionHas('error');
-        $this->assertDatabaseHas('categories', ['id' => $category->id]);
+        $response->assertRedirect(route('admin.categories.index'));
+        $response->assertSessionHas('success');
+        $this->assertSoftDeleted('categories', ['id' => $category->id]);
+
+        $restoreResponse = $this->actingAs($this->admin)->post(
+            route('admin.trash.restore', ['type' => 'categories', 'id' => $category->id])
+        );
+
+        $restoreResponse->assertSessionHas('success');
+        $this->assertNotSoftDeleted('categories', ['id' => $category->id]);
     }
 
-    public function test_admin_can_delete_empty_category_and_unlink_child_categories(): void
+    public function test_admin_can_soft_delete_category_preserving_child_relationships(): void
     {
         $parent = Category::create([
             'name' => 'Parent Collection',
@@ -216,7 +224,7 @@ class CategoryManagementTest extends TestCase
         $response = $this->actingAs($this->admin)->delete(route('admin.categories.destroy', $parent));
 
         $response->assertRedirect(route('admin.categories.index'));
-        $this->assertDatabaseMissing('categories', ['id' => $parent->id]);
-        $this->assertNull($child->fresh()->parent_id);
+        $this->assertSoftDeleted('categories', ['id' => $parent->id]);
+        $this->assertEquals($parent->id, $child->fresh()->parent_id);
     }
 }

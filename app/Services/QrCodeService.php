@@ -25,6 +25,22 @@ class QrCodeService
     }
 
     /**
+     * Render raw SVG markup for downloadable .svg files.
+     */
+    public function renderRawSvg(string $data): string
+    {
+        $options = new QROptions([
+            'outputInterface' => QRMarkupSVG::class,
+            'eccLevel' => EccLevel::M,
+            'addQuietzone' => true,
+            'svgAddXmlHeader' => true,
+            'outputBase64' => false,
+        ]);
+
+        return (new QRCode($options))->render($data);
+    }
+
+    /**
      * Render base64 data URI image for given data/URL.
      */
     public function renderDataUri(string $data): string

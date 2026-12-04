@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
-use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -98,7 +97,7 @@ class CategoryController extends Controller
             $baseSlug = Str::slug($validated['name']);
             $slug = $baseSlug;
             $counter = 1;
-            while (Category::where('slug', $slug)->exists()) {
+            while (Category::withTrashed()->where('slug', $slug)->exists()) {
                 $slug = "{$baseSlug}-{$counter}";
                 $counter++;
             }
@@ -177,31 +176,17 @@ class CategoryController extends Controller
     }
 
     /**
-     * Remove the specified category from storage.
+     * Soft-delete the specified category so it can be restored with its products and children intact.
      */
     public function destroy(Category $category): RedirectResponse
     {
-        // Safety check: protect products from accidental cascade deletion
-        $productsQuery = Product::where('category_id', $category->id);
-        if (Product::hasCategoryProductTable()) {
-            $productsQuery->orWhereHas('categories', fn ($q) => $q->where('categories.id', $category->id));
-        }
-        $productsCount = $productsQuery->count();
-
-        if ($productsCount > 0) {
-            return back()->with('error', "Cannot delete category '{$category->name}' because it contains {$productsCount} products. Please reassign or delete these products first.");
-        }
-
-        // Reassign any child categories to root
-        $category->children()->update(['parent_id' => null]);
-
-        if ($category->image && Storage::disk('public')->exists($category->image)) {
-            Storage::disk('public')->delete($category->image);
-        }
-
+        $name = $category->name;
         $category->delete();
 
-        return redirect()->route('admin.categories.index')->with('success', 'Category deleted successfully.');
+        return redirect()->route('admin.categories.index')->with(
+            'success',
+            "Category '{$name}' moved to Trash and can be restored anytime."
+        );
     }
 
     /**

@@ -32,6 +32,15 @@
                class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-xs transition flex items-center gap-1.5">
                 <span>📞 Call {{ $lead->mobile }}</span>
             </a>
+            <form method="POST" action="{{ route('admin.water-collection-leads.destroy', $lead) }}"
+                  onsubmit="return confirm('Move lead #{{ addslashes($lead->lead_number) }} to Trash? You can restore it anytime.');">
+                @csrf
+                @method('DELETE')
+                <button type="submit"
+                        class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg transition">
+                    Delete Lead
+                </button>
+            </form>
         </div>
     </div>
 

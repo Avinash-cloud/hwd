@@ -79,7 +79,7 @@ class BlogController extends Controller
         // Ensure unique slug
         $baseSlug = $validated['slug'];
         $count = 1;
-        while (Blog::where('slug', $validated['slug'])->exists()) {
+        while (Blog::withTrashed()->where('slug', $validated['slug'])->exists()) {
             $validated['slug'] = "{$baseSlug}-{$count}";
             $count++;
         }
@@ -143,7 +143,7 @@ class BlogController extends Controller
         if ($validated['slug'] !== $blog->slug) {
             $baseSlug = $validated['slug'];
             $count = 1;
-            while (Blog::where('slug', $validated['slug'])->where('id', '!=', $blog->id)->exists()) {
+            while (Blog::withTrashed()->where('slug', $validated['slug'])->where('id', '!=', $blog->id)->exists()) {
                 $validated['slug'] = "{$baseSlug}-{$count}";
                 $count++;
             }
@@ -174,17 +174,16 @@ class BlogController extends Controller
     }
 
     /**
-     * Remove the specified article from storage.
+     * Soft-delete the specified article (cover image preserved for restoration).
      */
     public function destroy(Blog $blog): RedirectResponse
     {
-        if ($blog->image && Storage::disk('public')->exists($blog->image)) {
-            Storage::disk('public')->delete($blog->image);
-        }
-
         $blog->delete();
 
-        return redirect()->route('admin.blogs.index')->with('success', 'Blog article deleted successfully.');
+        return redirect()->route('admin.blogs.index')->with(
+            'success',
+            'Blog article moved to Trash and can be restored anytime.'
+        );
     }
 
     /**

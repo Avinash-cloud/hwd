@@ -144,17 +144,16 @@ class GalleryController extends Controller
     }
 
     /**
-     * Remove the specified gallery item from storage.
+     * Soft-delete the specified gallery item (media preserved for restoration).
      */
     public function destroy(GalleryItem $gallery): RedirectResponse
     {
-        if ($gallery->image && Storage::disk('public')->exists($gallery->image)) {
-            Storage::disk('public')->delete($gallery->image);
-        }
-
         $gallery->delete();
 
-        return redirect()->route('admin.gallery.index')->with('success', 'Gallery item deleted successfully.');
+        return redirect()->route('admin.gallery.index')->with(
+            'success',
+            'Gallery item moved to Trash and can be restored anytime.'
+        );
     }
 
     /**

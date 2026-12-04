@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\SubscriptionLog;
 use App\Services\Google\GoogleEventDispatcher;
 use App\Services\Meta\MetaEventDispatcher;
+use App\Services\OrderMailService;
 use App\Services\RazorpayService;
 use App\Services\SubscriptionOrderService;
 use Illuminate\Console\Command;
@@ -99,12 +100,14 @@ class ProcessSubscriptionRenewals extends Command
             if ($sub->isOfflinePrepaid() || empty($sub->razorpay_subscription_id)) {
                 if ($sub->hasActivePrepaidCoverage()) {
                     $prepaidRef = 'OFF-PREPAID-'.now()->format('Ym').'-'.$sub->id;
-                    $order = $this->orderService->createOrderForBillingCycle(
-                        subscription: $sub,
-                        billingPeriod: $billingPeriod,
-                        amountPaid: (float) $sub->billing_amount,
-                        paymentId: $prepaidRef,
-                        paymentMethod: 'offline_prepaid'
+                    $order = OrderMailService::withoutCreatedNotification(
+                        fn (): ?Order => $this->orderService->createOrderForBillingCycle(
+                            subscription: $sub,
+                            billingPeriod: $billingPeriod,
+                            amountPaid: (float) $sub->billing_amount,
+                            paymentId: $prepaidRef,
+                            paymentMethod: 'offline_prepaid'
+                        )
                     );
 
                     if ($order) {
@@ -213,12 +216,14 @@ class ProcessSubscriptionRenewals extends Command
             // Payment verified — create the order with the REAL Razorpay payment ID
             $this->info("Sub #{$sub->id}: Payment verified (₹{$amountPaid}, {$paymentId}). Creating order...");
 
-            $order = $this->orderService->createOrderForBillingCycle(
-                subscription: $sub,
-                billingPeriod: $billingPeriod,
-                amountPaid: $amountPaid,
-                paymentId: $paymentId,
-                paymentMethod: 'razorpay_recurring'
+            $order = OrderMailService::withoutCreatedNotification(
+                fn (): ?Order => $this->orderService->createOrderForBillingCycle(
+                    subscription: $sub,
+                    billingPeriod: $billingPeriod,
+                    amountPaid: $amountPaid,
+                    paymentId: $paymentId,
+                    paymentMethod: 'razorpay_recurring'
+                )
             );
 
             if ($order) {

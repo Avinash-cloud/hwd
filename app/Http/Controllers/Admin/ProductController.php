@@ -465,29 +465,17 @@ class ProductController extends Controller
     }
 
     /**
-     * Remove the specified product from storage.
+     * Soft-delete the specified product (media files are preserved for restoration).
      */
     public function destroy(Product $product): RedirectResponse
     {
-        if ($product->image && Storage::disk('public')->exists($product->image)) {
-            Storage::disk('public')->delete($product->image);
-        }
-
-        if (is_array($product->gallery)) {
-            foreach ($product->gallery as $item) {
-                if (Storage::disk('public')->exists($item)) {
-                    Storage::disk('public')->delete($item);
-                }
-            }
-        }
-
-        if ($product->video_url && Storage::disk('public')->exists($product->video_url)) {
-            Storage::disk('public')->delete($product->video_url);
-        }
-
+        $name = $product->name;
         $product->delete();
 
-        return redirect()->route('admin.products.index')->with('success', 'Product deleted successfully.');
+        return redirect()->route('admin.products.index')->with(
+            'success',
+            "Product '{$name}' moved to Trash and can be restored anytime."
+        );
     }
 
     /**

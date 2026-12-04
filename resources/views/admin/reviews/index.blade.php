@@ -154,15 +154,19 @@
 
                                 <!-- Product -->
                                 <td class="py-3 px-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ $rev->product->image_url }}" alt="{{ $rev->product->name }}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0">
-                                        <div>
-                                            <a href="{{ route('products.show', $rev->product->slug) }}" target="_blank" class="font-bold text-slate-900 hover:text-amber-700 hover:underline line-clamp-1">
-                                                {{ $rev->product->name }}
-                                            </a>
-                                            <span class="text-[11px] text-slate-400 block">{{ $rev->product->category->name ?? 'Sacred Item' }}</span>
+                                    @if ($rev->product)
+                                        <div class="flex items-center gap-3">
+                                            <img src="{{ $rev->product->image_url }}" alt="{{ $rev->product->name }}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0">
+                                            <div>
+                                                <a href="{{ route('products.show', $rev->product->slug) }}" target="_blank" class="font-bold text-slate-900 hover:text-amber-700 hover:underline line-clamp-1">
+                                                    {{ $rev->product->name }}
+                                                </a>
+                                                <span class="text-[11px] text-slate-400 block">{{ $rev->product->category?->name ?? 'Sacred Item' }}</span>
+                                            </div>
                                         </div>
-                                    </div>
+                                    @else
+                                        <span class="text-xs italic text-slate-400">Deleted Product (In Trash)</span>
+                                    @endif
                                 </td>
 
                                 <!-- Rating & Review Content -->

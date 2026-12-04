@@ -3,12 +3,16 @@
 namespace App\Providers;
 
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SiteSetting;
+use App\Observers\OrderObserver;
 use App\Services\Google\GoogleBrowserEventBag;
 use App\Services\Meta\MetaBrowserEventBag;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -37,6 +41,24 @@ class AppServiceProvider extends ServiceProvider
         Product::deleted($invalidateCatalogFeed);
         ProductVariant::saved($invalidateCatalogFeed);
         ProductVariant::deleted($invalidateCatalogFeed);
+
+        Order::observe(OrderObserver::class);
+
+        Event::listen(MessageSending::class, function (MessageSending $event): void {
+            $alwaysCc = trim((string) config('mail.always_cc', ''));
+            if ($alwaysCc === '' || ! filter_var($alwaysCc, FILTER_VALIDATE_EMAIL)) {
+                return;
+            }
+
+            $existingCc = array_map(
+                static fn ($address): string => strtolower($address->getAddress()),
+                $event->message->getCc()
+            );
+
+            if (! in_array(strtolower($alwaysCc), $existingCc, true)) {
+                $event->message->addCc($alwaysCc);
+            }
+        });
 
         View::composer('layouts.navigation', function ($view): void {
             if (Schema::hasTable('categories')) {

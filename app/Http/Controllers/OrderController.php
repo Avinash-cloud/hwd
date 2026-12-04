@@ -230,9 +230,6 @@ class OrderController extends Controller
             'nimbuspost_status' => 'cancelled',
         ]);
 
-        // Send order cancellation email
-        $this->orderMailService->sendOrderCancelled($order, $reason);
-
         return back()->with('success', "Order #{$order->order_number} has been cancelled successfully.");
     }
 }

@@ -200,9 +200,9 @@
                                         <div class="text-[10px] text-emerald-700">Sent {{ $evt->sent_at->diffForHumans() }}</div>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
                                     @if (in_array($evt->status, ['failed', 'pending'], true))
-                                        <form method="POST" action="{{ route('admin.meta-tracking.retry', $evt->id) }}">
+                                        <form method="POST" action="{{ route('admin.meta-tracking.retry', $evt->id) }}" class="inline">
                                             @csrf
                                             <button type="submit"
                                                     class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[11px] font-semibold cursor-pointer">
@@ -212,6 +212,14 @@
                                     @else
                                         <span class="text-[10px] text-slate-400">OK</span>
                                     @endif
+
+                                    <form method="POST" action="{{ route('admin.meta-tracking.destroy', $evt->id) }}" class="inline" onsubmit="return confirm('Move Meta event #{{ addslashes($evt->event_id) }} to Trash?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-rose-600 hover:text-rose-700 font-medium text-[11px] cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         @empty

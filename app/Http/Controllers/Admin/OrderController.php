@@ -41,7 +41,7 @@ class OrderController extends Controller
             if ($currentStatus === 'new') {
                 $query->whereIn('order_status', ['new', 'placed']);
             } elseif ($currentStatus === 'dispatched') {
-                $query->whereIn('order_status', ['dispatched', 'in_transit']);
+                $query->whereIn('order_status', ['dispatched', 'in_transit', 'out_for_delivery']);
             } else {
                 $query->where('order_status', $currentStatus);
             }
@@ -75,7 +75,7 @@ class OrderController extends Controller
             'new' => Order::whereIn('order_status', ['new', 'placed'])->count(),
             'confirmed' => Order::where('order_status', 'confirmed')->count(),
             'batched' => Order::where('order_status', 'batched')->count(),
-            'dispatched' => Order::whereIn('order_status', ['dispatched', 'in_transit'])->count(),
+            'dispatched' => Order::whereIn('order_status', ['dispatched', 'in_transit', 'out_for_delivery'])->count(),
             'delivered' => Order::where('order_status', 'delivered')->count(),
             'cancelled' => Order::where('order_status', 'cancelled')->count(),
             'all' => Order::count(),
@@ -98,7 +98,7 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order): RedirectResponse
     {
         $validated = $request->validate([
-            'order_status' => 'required|in:new,placed,confirmed,batched,dispatched,in_transit,delivered,cancelled',
+            'order_status' => 'required|in:new,placed,confirmed,batched,dispatched,in_transit,out_for_delivery,delivered,cancelled',
             'batch_id' => 'nullable|exists:batches,id',
             'courier_name' => 'nullable|string|max:100',
             'tracking_number' => 'nullable|string|max:100',
@@ -108,7 +108,7 @@ class OrderController extends Controller
         $previousStatus = $order->order_status;
         $newStatus = $validated['order_status'];
 
-        if ($newStatus === 'dispatched' && ! $order->dispatched_at) {
+        if (in_array($newStatus, ['dispatched', 'in_transit', 'out_for_delivery'], true) && ! $order->dispatched_at) {
             $validated['dispatched_at'] = now();
         } elseif ($newStatus === 'delivered' && ! $order->delivered_at) {
             $validated['delivered_at'] = now();
@@ -128,12 +128,7 @@ class OrderController extends Controller
 
         $order->update($validated);
 
-        // Send appropriate customer emails based on status change
-        if ($newStatus === 'dispatched' && $previousStatus !== 'dispatched') {
-            $this->orderMailService->sendOrderDispatched($order);
-        } elseif ($newStatus === 'delivered' && $previousStatus !== 'delivered') {
-            $this->orderMailService->sendOrderDelivered($order);
-
+        if ($newStatus === 'delivered' && $previousStatus !== 'delivered') {
             if ($order->payment_method === 'cod' && $this->metaConfig->getCodPurchaseTrigger() === 'on_delivered' && empty($order->meta_purchase_event_id)) {
                 $this->metaDispatcher->trackOrderPurchase(
                     order: $order->fresh(),
@@ -152,8 +147,6 @@ class OrderController extends Controller
                     forceServerOnly: true
                 );
             }
-        } elseif ($newStatus === 'cancelled' && $previousStatus !== 'cancelled') {
-            $this->orderMailService->sendOrderCancelled($order, $validated['cancellation_reason'] ?? null);
         }
 
         return back()->with('success', "Order #{$order->order_number} status updated to {$order->order_status}.");
@@ -217,12 +210,22 @@ class OrderController extends Controller
 
         if ($result['success']) {
             $checkpoints = $result['checkpoints'] ?? [];
+            $trackingUpdates = [];
+
             if (! empty($checkpoints)) {
-                $order->update([
+                $trackingUpdates = [
                     'tracking_history' => $checkpoints,
                     'nimbuspost_status' => $result['current_status'] ?? $order->nimbuspost_status,
-                ]);
+                ];
             }
+
+            $this->nimbusPostService->applyCourierTrackingStatus(
+                order: $order,
+                inventoryService: $this->inventoryService,
+                currentStatus: $result['current_status'] ?? null,
+                statusCode: $result['status_code'] ?? null,
+                attributes: $trackingUpdates
+            );
 
             return back()->with(
                 'success',
@@ -292,8 +295,8 @@ class OrderController extends Controller
         $validated = $request->validate([
             'order_ids' => 'required|array|min:1',
             'order_ids.*' => 'exists:orders,id',
-            'bulk_action' => 'required|in:update_status,assign_batch',
-            'target_status' => 'required_if:bulk_action,update_status|nullable|in:new,placed,confirmed,batched,dispatched,in_transit,delivered,cancelled',
+            'bulk_action' => 'required|in:update_status,assign_batch,delete',
+            'target_status' => 'required_if:bulk_action,update_status|nullable|in:new,placed,confirmed,batched,dispatched,in_transit,out_for_delivery,delivered,cancelled',
             'target_batch_id' => 'required_if:bulk_action,assign_batch|nullable|exists:batches,id',
         ]);
 
@@ -308,10 +311,17 @@ class OrderController extends Controller
                 $this->inventoryService->syncStatus($order, $targetStatus);
 
                 $updates = ['order_status' => $targetStatus];
-                if ($targetStatus === 'dispatched' && ! $order->dispatched_at) {
+                if (in_array($targetStatus, ['dispatched', 'in_transit', 'out_for_delivery'], true) && ! $order->dispatched_at) {
                     $updates['dispatched_at'] = now();
                 } elseif ($targetStatus === 'delivered' && ! $order->delivered_at) {
                     $updates['delivered_at'] = now();
+                } elseif ($targetStatus === 'cancelled') {
+                    if (! $order->cancelled_at) {
+                        $updates['cancelled_at'] = now();
+                    }
+                    if (! $order->cancellation_reason) {
+                        $updates['cancellation_reason'] = 'Cancelled by administrator.';
+                    }
                 }
 
                 $order->update($updates);
@@ -327,7 +337,30 @@ class OrderController extends Controller
             return back()->with('success', "Bulk assignment completed: {$count} order(s) assigned to batch {$batch->batch_number}.");
         }
 
+        if ($validated['bulk_action'] === 'delete') {
+            $orders = Order::whereIn('id', $orderIds)->get();
+            foreach ($orders as $order) {
+                $order->delete();
+            }
+
+            return back()->with('success', "Moved {$count} order(s) to Trash. You can restore them anytime.");
+        }
+
         return back();
+    }
+
+    /**
+     * Soft-delete an order so it can be restored from Trash.
+     */
+    public function destroy(Order $order): RedirectResponse
+    {
+        $orderNumber = $order->order_number;
+        $order->delete();
+
+        return redirect()->route('admin.orders.index')->with(
+            'success',
+            "Order #{$orderNumber} moved to Trash and can be restored anytime."
+        );
     }
 
     public function packingSlip(Order $order): View

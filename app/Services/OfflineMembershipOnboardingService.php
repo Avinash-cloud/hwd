@@ -94,8 +94,12 @@ class OfflineMembershipOnboardingService
             $prepaidUntil,
             $dispatchCurrentMonth
         ): array {
-            $user = User::where('email', $normalizedEmail)->first();
+            $user = User::withTrashed()->where('email', $normalizedEmail)->first();
             $isNewUser = false;
+
+            if ($user && $user->trashed()) {
+                throw new InvalidArgumentException("User '{$normalizedEmail}' is currently soft-deleted in Trash. Restore the user first before enrolling.");
+            }
 
             if ($user && $user->hasActiveMembership()) {
                 throw new InvalidArgumentException("User '{$normalizedEmail}' already has an active membership.");
@@ -149,7 +153,7 @@ class OfflineMembershipOnboardingService
                 ? trim((string) $data['invoice_number'])
                 : 'HB-MEM-'.$startsAt->format('Ymd').'-'.strtoupper(Str::random(4));
 
-            if (Membership::where('invoice_number', $invoiceNumber)->exists()) {
+            if (Membership::withTrashed()->where('invoice_number', $invoiceNumber)->exists()) {
                 throw new InvalidArgumentException("Invoice number '{$invoiceNumber}' already exists.");
             }
 
@@ -243,12 +247,14 @@ class OfflineMembershipOnboardingService
         $billingAmount = (float) $subscription->billing_amount;
         $refId = $paymentReference ?: ('OFF-DISP-'.date('Ymd').'-'.strtoupper(Str::random(4)));
 
-        $order = $this->subscriptionOrderService->createOrderForBillingCycle(
-            subscription: $subscription,
-            billingPeriod: $billingPeriod,
-            amountPaid: $billingAmount,
-            paymentId: $refId,
-            paymentMethod: $paymentMethod
+        $order = OrderMailService::withoutCreatedNotification(
+            fn (): ?Order => $this->subscriptionOrderService->createOrderForBillingCycle(
+                subscription: $subscription,
+                billingPeriod: $billingPeriod,
+                amountPaid: $billingAmount,
+                paymentId: $refId,
+                paymentMethod: $paymentMethod
+            )
         );
 
         if ($order) {
@@ -340,7 +346,12 @@ class OfflineMembershipOnboardingService
                 ]);
             }
 
-            Mail::to($user->email)->send(new OfflineMembershipWelcomeMail(
+            $pendingMail = Mail::to($user->email);
+            if ($cc = OrderMailService::alwaysCcEmail()) {
+                $pendingMail->cc($cc);
+            }
+
+            $pendingMail->send(new OfflineMembershipWelcomeMail(
                 membership: $membership->loadMissing('user'),
                 setPasswordUrl: $setPasswordUrl,
                 prepaidUntil: $prepaidUntil,

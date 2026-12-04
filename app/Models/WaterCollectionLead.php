@@ -5,12 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class WaterCollectionLead extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'lead_number',
@@ -86,7 +87,7 @@ class WaterCollectionLead extends Model
     {
         do {
             $number = 'KMB-'.now()->format('Ymd').'-'.strtoupper(Str::random(4));
-        } while (static::where('lead_number', $number)->exists());
+        } while (static::withTrashed()->where('lead_number', $number)->exists());
 
         return $number;
     }

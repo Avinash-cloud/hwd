@@ -49,14 +49,14 @@ class InventoryService
     /**
      * Sync inventory according to the target status.
      *
-     * Active fulfillment statuses: confirmed, batched, dispatched, in_transit, delivered -> inventory deducted.
+     * Active fulfillment statuses: confirmed, batched, dispatched, in_transit, out_for_delivery, delivered -> inventory deducted.
      * Cancelled status -> inventory restored.
      */
     public function syncStatus(Order $order, string $newStatus): void
     {
         if ($newStatus === 'cancelled') {
             $this->restoreForOrder($order);
-        } elseif (in_array($newStatus, ['confirmed', 'batched', 'dispatched', 'in_transit', 'delivered'])) {
+        } elseif (in_array($newStatus, ['confirmed', 'batched', 'dispatched', 'in_transit', 'out_for_delivery', 'delivered'])) {
             $this->deductForOrder($order);
         }
     }

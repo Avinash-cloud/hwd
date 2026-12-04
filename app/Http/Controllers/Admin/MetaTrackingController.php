@@ -118,4 +118,18 @@ class MetaTrackingController extends Controller
 
         return back()->with('error', $result['message']);
     }
+
+    /**
+     * Soft-delete a Meta tracking event log so it can be restored from Trash.
+     */
+    public function destroy(MetaTrackingEvent $event): RedirectResponse
+    {
+        $eventId = $event->event_id;
+        $event->delete();
+
+        return redirect()->route('admin.meta-tracking.index')->with(
+            'success',
+            "Meta event #{$eventId} moved to Trash and can be restored anytime."
+        );
+    }
 }
