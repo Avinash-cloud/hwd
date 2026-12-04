@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\NimbusPostService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -334,5 +335,27 @@ class NimbusPostAndEmailIntegrationTest extends TestCase
 
         $labelResponse = $this->actingAs($this->admin)->get(route('admin.orders.downloadLabel', $order->id));
         $labelResponse->assertRedirect('https://example.com/mock-label.pdf');
+    }
+
+    public function test_nimbuspost_stays_in_mock_mode_and_never_hits_live_api_in_testing_environment(): void
+    {
+        Http::preventStrayRequests();
+
+        config([
+            'services.nimbuspost.mock_mode' => false,
+            'services.nimbuspost.api_key' => 'npk_live_should_not_be_called',
+            'services.nimbuspost.api_secret' => 'secret_should_not_be_called',
+        ]);
+
+        $order = $this->createTestOrder();
+        $service = new NimbusPostService;
+
+        $this->assertTrue($service->isMockMode());
+
+        $result = $service->createShipment($order);
+
+        $this->assertTrue($result['success']);
+        $this->assertTrue($result['is_mock'] ?? false);
+        Http::assertNothingSent();
     }
 }

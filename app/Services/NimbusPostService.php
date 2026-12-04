@@ -36,11 +36,11 @@ class NimbusPostService
     }
 
     /**
-     * Determine if mock mode is active (explicitly set or no API key in non-production).
+     * Determine if mock mode is active (explicitly set, running tests, or no API key in non-production).
      */
     public function isMockMode(): bool
     {
-        if ($this->mockMode) {
+        if ($this->mockMode || app()->environment('testing') || app()->runningUnitTests()) {
             return true;
         }
 
