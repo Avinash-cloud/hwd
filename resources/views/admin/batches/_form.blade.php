@@ -1,8 +1,9 @@
 @php
     $isEdit = isset($batch);
-    $source = $batch ?? ($cloneBatch ?? null);
+    $cloneBatch = $cloneBatch ?? null;
+    $source = $batch ?? $cloneBatch;
 
-    $defaultBatchNumber = $isEdit ? $batch->batch_number : $suggestedBatchNumber;
+    $defaultBatchNumber = $isEdit ? $batch->batch_number : ($suggestedBatchNumber ?? '');
     $defaultStatus = $isEdit ? $batch->status : 'ready';
     $defaultGhat = $source?->sourcing_ghat ?? ($defaultGhat ?? 'Sacred Ganga Ghat, Haridwar, Uttarakhand');
     $defaultCollectionDate = $isEdit && $batch->collection_date ? $batch->collection_date->format('Y-m-d') : date('Y-m-d');

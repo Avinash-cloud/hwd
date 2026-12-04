@@ -194,6 +194,12 @@ class BatchManagementTest extends TestCase
             'status' => Batch::STATUS_READY,
         ]);
 
+        $this->actingAs($this->admin)
+            ->get(route('admin.batches.edit', $batch))
+            ->assertOk()
+            ->assertSee('Edit Batch #HB-UPD-001')
+            ->assertSee('Old Ghat');
+
         $response = $this->actingAs($this->admin)->put(route('admin.batches.update', $batch), [
             'batch_number' => 'HB-UPD-001-REV',
             'sourcing_ghat' => 'Updated Har Ki Pauri',
