@@ -378,6 +378,11 @@ class TrashController extends Controller
     {
         if ($record instanceof Batch) {
             $this->deletePublicFile($record->image);
+            if (is_array($record->gallery)) {
+                foreach ($record->gallery as $item) {
+                    $this->deletePublicFile(is_string($item) ? $item : null);
+                }
+            }
             $this->deletePublicFile($record->lab_certificate_path);
         } elseif ($record instanceof Category) {
             $record->children()->withTrashed()->update(['parent_id' => null]);

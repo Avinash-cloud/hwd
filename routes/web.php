@@ -83,7 +83,9 @@ Route::get('/500', function () {
 })->name('server-error');
 
 // Public Traceability QR Verification
-Route::get('/verify/{token}', [TraceabilityController::class, 'verify'])->name('verify.batch');
+Route::get('/verify/{token}', [TraceabilityController::class, 'verify'])
+    ->where('token', '.+')
+    ->name('verify.batch');
 
 // Membership Subscription (Guest or Auth)
 Route::get('/membership/join', [MembershipController::class, 'index'])->name('membership.join');

@@ -28,6 +28,7 @@ class Batch extends Model
         'lab_certificate_path',
         'video_url',
         'image',
+        'gallery',
         'status',
     ];
 
@@ -36,6 +37,7 @@ class Batch extends Model
         return [
             'collection_date' => 'date',
             'packaging_date' => 'date',
+            'gallery' => 'array',
         ];
     }
 
@@ -153,6 +155,60 @@ class Batch extends Model
     public function getImageUrlAttribute(): ?string
     {
         return $this->resolveAssetUrl($this->image);
+    }
+
+    /**
+     * Get resolved URLs for additional ghat / collection gallery photos.
+     *
+     * @return array<int, string>
+     */
+    public function getGalleryUrlsAttribute(): array
+    {
+        if (empty($this->gallery) || ! is_array($this->gallery)) {
+            return [];
+        }
+
+        $urls = [];
+        foreach ($this->gallery as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+            $resolved = $this->resolveAssetUrl($item);
+            if ($resolved !== null) {
+                $urls[] = $resolved;
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Get all resolved photo URLs (primary cover + additional gallery photos), deduplicated.
+     *
+     * @return array<int, string>
+     */
+    public function getAllImageUrlsAttribute(): array
+    {
+        $urls = [];
+        if ($this->image_url !== null) {
+            $urls[] = $this->image_url;
+        }
+
+        foreach ($this->gallery_urls as $url) {
+            if (! in_array($url, $urls, true)) {
+                $urls[] = $url;
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Get the primary photo URL, falling back to the first gallery photo when cover is unset.
+     */
+    public function getPrimaryImageUrlAttribute(): ?string
+    {
+        return $this->image_url ?? ($this->gallery_urls[0] ?? null);
     }
 
     /**

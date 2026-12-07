@@ -107,10 +107,22 @@
                     </div>
 
                     <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
-                        <span class="font-semibold text-slate-800 block">Ghat Photo & Aarti Video</span>
-                        @if ($batch->image_url)
-                            <div class="rounded-lg overflow-hidden border border-slate-200 bg-slate-50 h-32">
-                                <img src="{{ $batch->image_url }}" alt="Ghat photo for {{ $batch->batch_number }}" class="w-full h-full object-cover">
+                        @php
+                            $allImages = $batch->all_image_urls;
+                        @endphp
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-slate-800">Ghat Photo{{ count($allImages) > 1 ? 's' : '' }} & Aarti Video</span>
+                            @if (count($allImages) > 1)
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{{ count($allImages) }} photos</span>
+                            @endif
+                        </div>
+                        @if (! empty($allImages))
+                            <div class="grid {{ count($allImages) > 1 ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
+                                @foreach ($allImages as $photoIndex => $photoUrl)
+                                    <a href="{{ $photoUrl }}" target="_blank" class="block rounded-lg overflow-hidden border border-slate-200 bg-slate-50 {{ count($allImages) > 1 ? 'h-24' : 'h-32' }}">
+                                        <img src="{{ $photoUrl }}" alt="Ghat photo {{ $photoIndex + 1 }} for {{ $batch->batch_number }}" class="w-full h-full object-cover">
+                                    </a>
+                                @endforeach
                             </div>
                         @else
                             <p class="text-slate-400 italic">No ghat photo uploaded.</p>

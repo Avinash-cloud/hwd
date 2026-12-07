@@ -134,17 +134,20 @@
                     </span> -->
                 </div>
 
-                <div class="grid grid-cols-1 gap-4">
-                    @if ($batch?->image_url)
+                @php
+                    $batchImages = $batch?->all_image_urls ?? [];
+                @endphp
+                <div class="grid {{ count($batchImages) > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1' }} gap-4">
+                    @foreach ($batchImages as $photoIndex => $photoUrl)
                         <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
-                            <img src="{{ $batch->image_url }}"
-                                 alt="Batch #{{ $batch->batch_number }} Collection Ghat Photo"
+                            <img src="{{ $photoUrl }}"
+                                 alt="Batch #{{ $batch->batch_number }} Collection Ghat Photo {{ $photoIndex + 1 }}"
                                  class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute bottom-2 left-2 px-2.5 py-1 bg-amber-950/85 text-amber-200 text-[11px] font-bold rounded-lg backdrop-blur-xs">
-                                Batch #{{ $batch->batch_number }} Collection Proof
+                                Batch #{{ $batch->batch_number }} Collection Proof{{ count($batchImages) > 1 ? ' #'.($photoIndex + 1) : '' }}
                             </div>
                         </div>
-                    @endif
+                    @endforeach
                     <!-- <div class="relative rounded-2xl overflow-hidden border border-amber-200/80 shadow-sm group">
                         <img src="{{ asset('images/haridwar-panorama-clocktower.jpg') }}"
                              alt="Sacred Haridwar Collection Ghat"

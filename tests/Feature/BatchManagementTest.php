@@ -447,4 +447,255 @@ class BatchManagementTest extends TestCase
         $verifyRes->assertSee('View Official Lab Certificate');
         $verifyRes->assertSee('Batch #HB-QR-2026-099 Collection Proof');
     }
+
+    public function test_admin_can_create_and_verify_batch_with_slash_separated_code(): void
+    {
+        $batchCode = 'NH/HBFB/2026-001';
+
+        $response = $this->actingAs($this->admin)->post(route('admin.batches.store'), [
+            'batch_number' => $batchCode,
+            'sourcing_ghat' => 'Brahmakund, Har Ki Pauri, Haridwar',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'status' => Batch::STATUS_READY,
+        ]);
+
+        $response->assertRedirect(route('admin.batches.index'));
+
+        $batch = Batch::where('batch_number', $batchCode)->first();
+        $this->assertNotNull($batch);
+        $this->assertStringEndsWith('/verify/NH/HBFB/2026-001', $batch->verification_url);
+
+        $verifyRes = $this->get('/verify/NH/HBFB/2026-001');
+        $verifyRes->assertStatus(200);
+        $verifyRes->assertSee('Batch #NH/HBFB/2026-001');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.batches.printQrLabel', $batch))
+            ->assertStatus(200)
+            ->assertSee($batchCode);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.batches.downloadQr', $batch))
+            ->assertStatus(200)
+            ->assertHeader('Content-Disposition', 'attachment; filename="batch-nhhbfb2026-001-qr.svg"');
+    }
+
+    public function test_batch_code_validation_rejects_malformed_slashes_and_dot_segments(): void
+    {
+        foreach (['/NH/HBFB/2026-001', 'NH/HBFB/2026-001/', 'NH//HBFB/2026-001', 'NH/../2026-001', 'NH/./2026-001'] as $invalidCode) {
+            $response = $this->actingAs($this->admin)
+                ->from(route('admin.batches.create'))
+                ->post(route('admin.batches.store'), [
+                    'batch_number' => $invalidCode,
+                    'sourcing_ghat' => 'Har Ki Pauri',
+                    'collection_date' => '2026-12-01',
+                    'packaging_date' => '2026-12-02',
+                    'status' => Batch::STATUS_READY,
+                ]);
+
+            $response->assertRedirect(route('admin.batches.create'));
+            $response->assertSessionHasErrors(['batch_number']);
+        }
+    }
+
+    public function test_admin_can_upload_multiple_gallery_images_and_display_them_on_show_and_verify(): void
+    {
+        Storage::fake('public');
+
+        $cover = UploadedFile::fake()->image('cover.jpg', 800, 600);
+        $gallery1 = UploadedFile::fake()->image('ghat-1.jpg', 800, 600);
+        $gallery2 = UploadedFile::fake()->image('ghat-2.png', 800, 600);
+
+        $response = $this->actingAs($this->admin)->post(route('admin.batches.store'), [
+            'batch_number' => 'NH/HBFB/2026-002',
+            'sourcing_ghat' => 'Har Ki Pauri, Haridwar',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'image_file' => $cover,
+            'gallery_files' => [$gallery1, $gallery2],
+            'gallery_urls' => "https://example.com/extra-ghat.jpg\n",
+            'status' => Batch::STATUS_READY,
+        ]);
+
+        $response->assertRedirect(route('admin.batches.index'));
+
+        $batch = Batch::where('batch_number', 'NH/HBFB/2026-002')->first();
+        $this->assertNotNull($batch);
+        $this->assertNotNull($batch->image);
+        $this->assertIsArray($batch->gallery);
+        $this->assertCount(3, $batch->gallery);
+        $this->assertCount(4, $batch->all_image_urls);
+
+        Storage::disk('public')->assertExists($batch->image);
+        Storage::disk('public')->assertExists($batch->gallery[0]);
+        Storage::disk('public')->assertExists($batch->gallery[1]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.batches.show', $batch))
+            ->assertStatus(200)
+            ->assertSee('4 photos');
+
+        $verifyRes = $this->get(route('verify.batch', $batch->batch_number));
+        $verifyRes->assertStatus(200);
+        $verifyRes->assertSee('Collection Proof #1');
+        $verifyRes->assertSee('Collection Proof #4');
+    }
+
+    public function test_admin_can_reorder_remove_and_clear_batch_gallery_images_and_trash_force_delete_cleans_up(): void
+    {
+        Storage::fake('public');
+
+        $photoA = UploadedFile::fake()->image('a.jpg')->store('batches/gallery', 'public');
+        $photoB = UploadedFile::fake()->image('b.jpg')->store('batches/gallery', 'public');
+        $photoC = UploadedFile::fake()->image('c.jpg');
+
+        $batch = Batch::create([
+            'batch_number' => 'HB-GAL-UPD-001',
+            'sourcing_ghat' => 'Haridwar',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'gallery' => [$photoA, $photoB],
+            'status' => Batch::STATUS_READY,
+        ]);
+
+        // Keep only photoB, remove photoA, and add photoC
+        $this->actingAs($this->admin)->put(route('admin.batches.update', $batch), [
+            'batch_number' => 'HB-GAL-UPD-001',
+            'sourcing_ghat' => 'Haridwar',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'gallery_managed' => '1',
+            'keep_gallery' => [$photoB],
+            'gallery_files' => [$photoC],
+            'status' => Batch::STATUS_READY,
+        ])->assertRedirect(route('admin.batches.index'));
+
+        $fresh = $batch->fresh();
+        $this->assertCount(2, $fresh->gallery);
+        $this->assertSame($photoB, $fresh->gallery[0]);
+        $photoCPath = $fresh->gallery[1];
+
+        Storage::disk('public')->assertMissing($photoA);
+        Storage::disk('public')->assertExists($photoB);
+        Storage::disk('public')->assertExists($photoCPath);
+
+        // Soft delete keeps gallery files; force delete via Trash removes all remaining gallery files
+        $this->actingAs($this->admin)->delete(route('admin.batches.destroy', $fresh))->assertRedirect(route('admin.batches.index'));
+        Storage::disk('public')->assertExists($photoB);
+        Storage::disk('public')->assertExists($photoCPath);
+
+        $this->actingAs($this->admin)->delete(route('admin.trash.forceDelete', ['type' => 'batches', 'id' => $fresh->id]))
+            ->assertSessionHas('success');
+        Storage::disk('public')->assertMissing($photoB);
+        Storage::disk('public')->assertMissing($photoCPath);
+    }
+
+    public function test_gallery_files_validation_rejects_non_image_files(): void
+    {
+        Storage::fake('public');
+
+        $invalidFile = UploadedFile::fake()->create('document.pdf', 100, 'application/pdf');
+
+        $response = $this->actingAs($this->admin)
+            ->from(route('admin.batches.create'))
+            ->post(route('admin.batches.store'), [
+                'batch_number' => 'HB-GAL-ERR-001',
+                'sourcing_ghat' => 'Har Ki Pauri',
+                'collection_date' => '2026-12-01',
+                'packaging_date' => '2026-12-02',
+                'gallery_files' => [$invalidFile],
+                'status' => Batch::STATUS_READY,
+            ]);
+
+        $response->assertRedirect(route('admin.batches.create'));
+        $response->assertSessionHasErrors(['gallery_files.0']);
+    }
+
+    public function test_unified_photo_manifest_sets_first_photo_as_preview_and_supports_reordering_and_cloning(): void
+    {
+        Storage::fake('public');
+
+        $photo1 = UploadedFile::fake()->image('one.jpg', 800, 600);
+        $photo2 = UploadedFile::fake()->image('two.jpg', 800, 600);
+        $photo3 = UploadedFile::fake()->image('three.jpg', 800, 600);
+
+        // Create batch with 3 photos where the 1st slot becomes primary preview ($batch->image)
+        $this->actingAs($this->admin)->post(route('admin.batches.store'), [
+            'batch_number' => 'NH/HBFB/2026-003',
+            'sourcing_ghat' => 'Har Ki Pauri',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'photo_manifest' => json_encode([
+                ['type' => 'file', 'index' => 0],
+                ['type' => 'file', 'index' => 1],
+                ['type' => 'url', 'value' => 'https://example.com/ghat-remote.jpg'],
+            ]),
+            'photo_files' => [$photo1, $photo2],
+            'status' => Batch::STATUS_READY,
+        ])->assertRedirect(route('admin.batches.index'));
+
+        $batch = Batch::where('batch_number', 'NH/HBFB/2026-003')->firstOrFail();
+        $firstImagePath = $batch->image;
+        $secondImagePath = $batch->gallery[0];
+        $this->assertNotNull($firstImagePath);
+        $this->assertCount(2, $batch->gallery);
+        $this->assertSame('https://example.com/ghat-remote.jpg', $batch->gallery[1]);
+        Storage::disk('public')->assertExists($firstImagePath);
+        Storage::disk('public')->assertExists($secondImagePath);
+
+        // Drag 2nd photo to 1st position (preview), remove URL, and append photo3
+        $this->actingAs($this->admin)->put(route('admin.batches.update', $batch), [
+            'batch_number' => 'NH/HBFB/2026-003',
+            'sourcing_ghat' => 'Har Ki Pauri',
+            'collection_date' => '2026-12-01',
+            'packaging_date' => '2026-12-02',
+            'photo_manifest' => json_encode([
+                ['type' => 'existing', 'path' => $secondImagePath],
+                ['type' => 'file', 'index' => 0],
+            ]),
+            'photo_files' => [$photo3],
+            'status' => Batch::STATUS_READY,
+        ])->assertRedirect(route('admin.batches.index'));
+
+        $updated = $batch->fresh();
+        $this->assertSame($secondImagePath, $updated->image);
+        $this->assertCount(1, $updated->gallery);
+        $thirdImagePath = $updated->gallery[0];
+        Storage::disk('public')->assertMissing($firstImagePath);
+        Storage::disk('public')->assertExists($secondImagePath);
+        Storage::disk('public')->assertExists($thirdImagePath);
+
+        // Clone batch: cloned local files are duplicated independently
+        $this->actingAs($this->admin)->post(route('admin.batches.store'), [
+            'batch_number' => 'NH/HBFB/2026-004',
+            'sourcing_ghat' => 'Har Ki Pauri',
+            'collection_date' => '2026-12-03',
+            'packaging_date' => '2026-12-04',
+            'clone_source_id' => $updated->id,
+            'photo_manifest' => json_encode([
+                ['type' => 'existing', 'path' => $secondImagePath],
+            ]),
+            'status' => Batch::STATUS_READY,
+        ])->assertRedirect(route('admin.batches.index'));
+
+        $cloned = Batch::where('batch_number', 'NH/HBFB/2026-004')->firstOrFail();
+        $this->assertNotSame($secondImagePath, $cloned->image);
+        Storage::disk('public')->assertExists($cloned->image);
+
+        // Clearing all photos on cloned batch removes its own file without touching the original batch's file
+        $this->actingAs($this->admin)->put(route('admin.batches.update', $cloned), [
+            'batch_number' => 'NH/HBFB/2026-004',
+            'sourcing_ghat' => 'Har Ki Pauri',
+            'collection_date' => '2026-12-03',
+            'packaging_date' => '2026-12-04',
+            'photo_manifest' => '[]',
+            'status' => Batch::STATUS_READY,
+        ])->assertRedirect(route('admin.batches.index'));
+
+        $this->assertNull($cloned->fresh()->image);
+        $this->assertNull($cloned->fresh()->gallery);
+        Storage::disk('public')->assertMissing($cloned->image);
+        Storage::disk('public')->assertExists($secondImagePath);
+    }
 }

@@ -41,7 +41,7 @@ class TraceabilityController extends Controller
             abort(404, 'Sacred batch or order verification record not found.');
         }
 
-        $verificationUrl = url('/verify/'.$token);
+        $verificationUrl = route('verify.batch', $token);
         $qrSvg = $this->qrCodeService->renderSvg($verificationUrl);
 
         $this->metaDispatcher->dispatchDual(

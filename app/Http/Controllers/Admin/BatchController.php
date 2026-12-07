@@ -391,7 +391,7 @@ class BatchController extends Controller
                 'required',
                 'string',
                 'max:50',
-                'regex:/^[A-Za-z0-9\-_.]+$/',
+                'regex:/^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9\-_.]+(?:\/[A-Za-z0-9\-_.]+)*$/',
                 Rule::unique('batches', 'batch_number')->ignore($batch?->id),
             ],
             'sourcing_ghat' => ['required', 'string', 'max:255'],
@@ -402,14 +402,31 @@ class BatchController extends Controller
             'lab_certificate_file' => ['nullable', 'file', 'mimes:pdf,jpeg,png,jpg,webp', 'max:10240'],
             'lab_certificate_path' => ['nullable', 'string', 'max:500'],
             'remove_lab_certificate' => ['nullable', 'boolean'],
+            'photo_manifest' => ['nullable', 'string', 'max:20000'],
+            'photo_files' => ['nullable', 'array'],
+            'photo_files.*' => ['image', 'mimes:jpeg,png,jpg,webp,gif', 'max:5120'],
+            'clone_source_id' => ['nullable', 'integer'],
             'image_file' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,gif', 'max:5120'],
             'image_url' => ['nullable', 'string', 'max:1000'],
             'remove_image' => ['nullable', 'boolean'],
+            'gallery_files' => ['nullable', 'array'],
+            'gallery_files.*' => ['image', 'mimes:jpeg,png,jpg,webp,gif', 'max:5120'],
+            'gallery_urls' => ['nullable', 'string', 'max:5000'],
+            'keep_gallery' => ['nullable', 'array'],
+            'keep_gallery.*' => ['nullable', 'string', 'max:1000'],
+            'clear_gallery' => ['nullable', 'boolean'],
+            'gallery_managed' => ['nullable', 'boolean'],
             'video_url' => ['nullable', 'url', 'max:500'],
             'status' => ['required', Rule::in(array_keys(Batch::statuses()))],
         ], [
-            'batch_number.regex' => 'Batch code may only contain letters, numbers, hyphens, underscores, and dots.',
+            'batch_number.regex' => 'Batch code may only contain letters, numbers, hyphens, underscores, dots, and single forward slashes (e.g. NH/HBFB/2026-001).',
             'packaging_date.after_or_equal' => 'Packaging / seal date must be on or after the water collection date.',
+            'photo_files.*.image' => 'Each uploaded photo must be a valid image file.',
+            'photo_files.*.mimes' => 'Uploaded photos must be JPEG, PNG, WEBP, or GIF files.',
+            'photo_files.*.max' => 'Each uploaded photo must not exceed 5 MB.',
+            'gallery_files.*.image' => 'Each gallery upload must be a valid image file.',
+            'gallery_files.*.mimes' => 'Gallery images must be JPEG, PNG, WEBP, or GIF files.',
+            'gallery_files.*.max' => 'Each gallery image must not exceed 5 MB.',
         ]);
     }
 
@@ -446,34 +463,185 @@ class BatchController extends Controller
             }
         }
 
-        // Batch cover / ghat photo handling
-        if ($existing && $request->boolean('remove_image')) {
-            if (Batch::isPublicDiskPath($existing->image)) {
-                Storage::disk('public')->delete($existing->image);
+        // Batch photos handling (unified drag-ordered manifest or legacy inputs)
+        if ($request->has('photo_manifest')) {
+            $manifest = json_decode((string) $request->input('photo_manifest', '[]'), true);
+            $uploadedFiles = $request->file('photo_files', []);
+            if (! is_array($uploadedFiles)) {
+                $uploadedFiles = [];
             }
-            $validated['image'] = null;
-        } elseif ($request->hasFile('image_file')) {
-            if ($existing && Batch::isPublicDiskPath($existing->image)) {
-                Storage::disk('public')->delete($existing->image);
+
+            $allowedSource = $existing;
+            if (! $allowedSource && $request->filled('clone_source_id')) {
+                $allowedSource = Batch::find($request->integer('clone_source_id'));
             }
-            $validated['image'] = $request->file('image_file')->store('batches/images', 'public');
-        } elseif (! empty($validated['image_url']) && ! str_starts_with(trim((string) $validated['image_url']), 'blob:')) {
-            $imageUrl = trim((string) $validated['image_url']);
-            if ($existing && Batch::isPublicDiskPath($existing->image) && $existing->image !== $imageUrl) {
-                Storage::disk('public')->delete($existing->image);
+
+            $allowedExistingPaths = [];
+            if ($allowedSource) {
+                if (is_string($allowedSource->image) && trim($allowedSource->image) !== '') {
+                    $allowedExistingPaths[] = $allowedSource->image;
+                }
+                if (is_array($allowedSource->gallery)) {
+                    foreach ($allowedSource->gallery as $item) {
+                        if (is_string($item) && trim($item) !== '') {
+                            $allowedExistingPaths[] = $item;
+                        }
+                    }
+                }
             }
-            $validated['image'] = $imageUrl;
+
+            $orderedPhotos = [];
+            if (is_array($manifest)) {
+                foreach ($manifest as $entry) {
+                    if (! is_array($entry)) {
+                        continue;
+                    }
+
+                    $type = $entry['type'] ?? null;
+
+                    if ($type === 'file') {
+                        $idx = $entry['index'] ?? null;
+                        if (is_int($idx) && isset($uploadedFiles[$idx]) && $uploadedFiles[$idx]) {
+                            $targetDir = empty($orderedPhotos) ? 'batches/images' : 'batches/gallery';
+                            $orderedPhotos[] = $uploadedFiles[$idx]->store($targetDir, 'public');
+                        }
+                    } elseif ($type === 'existing') {
+                        $path = trim((string) ($entry['path'] ?? ''));
+                        if ($path === '' || ! in_array($path, $allowedExistingPaths, true)) {
+                            continue;
+                        }
+
+                        if ($existing) {
+                            $orderedPhotos[] = $path;
+                        } else {
+                            $orderedPhotos[] = $this->duplicateBatchPhotoPath($path, empty($orderedPhotos));
+                        }
+                    } elseif ($type === 'url') {
+                        $url = trim((string) ($entry['value'] ?? ''));
+                        if ($url !== '' && ! str_starts_with($url, 'blob:') && strlen($url) <= 1000) {
+                            $orderedPhotos[] = $url;
+                        }
+                    }
+                }
+            }
+
+            $orderedPhotos = array_values(array_unique($orderedPhotos));
+
+            if ($existing) {
+                foreach (array_unique($allowedExistingPaths) as $oldPath) {
+                    if (! in_array($oldPath, $orderedPhotos, true) && Batch::isPublicDiskPath($oldPath)) {
+                        Storage::disk('public')->delete($oldPath);
+                    }
+                }
+            }
+
+            $validated['image'] = $orderedPhotos[0] ?? null;
+            $validated['gallery'] = count($orderedPhotos) > 1 ? array_slice($orderedPhotos, 1) : null;
+        } else {
+            // Batch cover / ghat photo handling (legacy inputs)
+            if ($existing && $request->boolean('remove_image')) {
+                if (Batch::isPublicDiskPath($existing->image)) {
+                    Storage::disk('public')->delete($existing->image);
+                }
+                $validated['image'] = null;
+            } elseif ($request->hasFile('image_file')) {
+                if ($existing && Batch::isPublicDiskPath($existing->image)) {
+                    Storage::disk('public')->delete($existing->image);
+                }
+                $validated['image'] = $request->file('image_file')->store('batches/images', 'public');
+            } elseif (! empty($validated['image_url']) && ! str_starts_with(trim((string) $validated['image_url']), 'blob:')) {
+                $imageUrl = trim((string) $validated['image_url']);
+                if ($existing && Batch::isPublicDiskPath($existing->image) && $existing->image !== $imageUrl) {
+                    Storage::disk('public')->delete($existing->image);
+                }
+                $validated['image'] = $imageUrl;
+            }
+
+            // Additional ghat gallery photos handling (legacy inputs)
+            $gallery = $existing && is_array($existing->gallery) ? $existing->gallery : [];
+
+            if ($existing && $request->boolean('clear_gallery')) {
+                foreach ($gallery as $item) {
+                    if (Batch::isPublicDiskPath(is_string($item) ? $item : null)) {
+                        Storage::disk('public')->delete($item);
+                    }
+                }
+                $gallery = [];
+            } elseif ($existing && ($request->boolean('gallery_managed') || $request->has('keep_gallery'))) {
+                $kept = array_values(array_filter(array_map('strval', (array) $request->input('keep_gallery', []))));
+
+                foreach ($gallery as $item) {
+                    if (is_string($item) && ! in_array($item, $kept, true) && Batch::isPublicDiskPath($item)) {
+                        Storage::disk('public')->delete($item);
+                    }
+                }
+
+                $reordered = [];
+                foreach ($kept as $item) {
+                    if (in_array($item, $gallery, true) && ! in_array($item, $reordered, true)) {
+                        $reordered[] = $item;
+                    }
+                }
+                $gallery = $reordered;
+            }
+
+            if ($request->hasFile('gallery_files')) {
+                foreach ($request->file('gallery_files') as $file) {
+                    if ($file) {
+                        $gallery[] = $file->store('batches/gallery', 'public');
+                    }
+                }
+            }
+
+            if (! empty($validated['gallery_urls'])) {
+                $urls = array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string) $validated['gallery_urls'])));
+                foreach ($urls as $url) {
+                    if (! in_array($url, $gallery, true)) {
+                        $gallery[] = $url;
+                    }
+                }
+            }
+
+            $validated['gallery'] = ! empty($gallery) ? array_values($gallery) : null;
         }
 
         unset(
             $validated['lab_certificate_file'],
             $validated['remove_lab_certificate'],
+            $validated['photo_manifest'],
+            $validated['photo_files'],
+            $validated['clone_source_id'],
             $validated['image_file'],
             $validated['image_url'],
-            $validated['remove_image']
+            $validated['remove_image'],
+            $validated['gallery_files'],
+            $validated['gallery_urls'],
+            $validated['keep_gallery'],
+            $validated['clear_gallery'],
+            $validated['gallery_managed']
         );
 
         return $validated;
+    }
+
+    /**
+     * Duplicate a locally stored photo when cloning a batch so each batch owns independent files.
+     */
+    protected function duplicateBatchPhotoPath(string $path, bool $isPrimary): string
+    {
+        if (! Batch::isPublicDiskPath($path)) {
+            return $path;
+        }
+
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $targetDir = $isPrimary ? 'batches/images' : 'batches/gallery';
+        $newPath = $targetDir.'/'.Str::random(40).($extension !== '' ? '.'.$extension : '');
+
+        if (Storage::disk('public')->copy($path, $newPath)) {
+            return $newPath;
+        }
+
+        return $path;
     }
 
     /**
@@ -483,6 +651,14 @@ class BatchController extends Controller
     {
         if (Batch::isPublicDiskPath($batch->image)) {
             Storage::disk('public')->delete($batch->image);
+        }
+
+        if (is_array($batch->gallery)) {
+            foreach ($batch->gallery as $item) {
+                if (Batch::isPublicDiskPath(is_string($item) ? $item : null)) {
+                    Storage::disk('public')->delete($item);
+                }
+            }
         }
 
         if (Batch::isPublicDiskPath($batch->lab_certificate_path)) {

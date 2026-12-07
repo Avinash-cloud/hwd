@@ -178,9 +178,12 @@
                                 <!-- Batch Code, Photo & Proof -->
                                 <td class="py-3 px-4">
                                     <div class="flex items-start gap-2.5">
-                                        <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
-                                            @if ($b->image_url)
-                                                <img src="{{ $b->image_url }}" alt="{{ $b->batch_number }}" class="w-full h-full object-cover">
+                                        <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center relative">
+                                            @if ($b->primary_image_url)
+                                                <img src="{{ $b->primary_image_url }}" alt="{{ $b->batch_number }}" class="w-full h-full object-cover">
+                                                @if (count($b->all_image_urls) > 1)
+                                                    <span class="absolute bottom-0 right-0 px-1 bg-slate-900/80 text-white text-[9px] font-bold rounded-tl">+{{ count($b->all_image_urls) - 1 }}</span>
+                                                @endif
                                             @else
                                                 <span class="text-sky-600 text-xs font-mono font-bold">QR</span>
                                             @endif
