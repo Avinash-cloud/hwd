@@ -108,7 +108,8 @@
         </div>
 
         <!-- Value Proposition Highlights -->
-        <div class="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto text-left text-xs sm:text-sm ">
+        <div
+            class="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto text-left text-xs sm:text-sm ">
             <div
                 class="bg-[#fef4cf] backdrop-blur-md rounded-xl p-3 sm:p-4 border border-amber-400/30 flex items-center gap-3">
                 <div
@@ -363,7 +364,8 @@
                                 <p class="text-slate-600 leading-relaxed">
                                     If you are visiting Haridwar and staying at any hotel, dharamshala, or ashram, our
                                     dedicated Sewa team will visit your location to safely collect your holy Kumbh 2027
-                                    Ganga Jal. We also provide direct sacred collection during auspicious snan muhurats on
+                                    Ganga Jal. We also provide direct sacred collection during auspicious snan muhurats
+                                    on
                                     your behalf, sealed in certified containers and delivered safely to your home
                                     address.
                                 </p>
@@ -442,7 +444,7 @@
                                             Mobile / WhatsApp <span class="text-rose-500">*</span>
                                         </label>
                                         <input type="tel" name="mobile" id="mobile" value="{{ old('mobile') }}" required
-                                            placeholder="e.g. 9876543210"
+                                            placeholder="e.g. 7042482555"
                                             class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-1 focus:ring-amber-500 focus:border-amber-500 placeholder-slate-400" />
                                         @error('mobile')
                                             <p class="text-rose-600 text-[11px] mt-0.5">{{ $message }}</p>
@@ -599,8 +601,11 @@
                             </div>
 
                             <!-- Submission Note (No Online Payment Collected) -->
-                            <div class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-slate-700 leading-relaxed">
-                                <strong class="text-slate-900">Request Submission Only:</strong> No online payment is collected on this form. Our Haridwar Sewa coordinator will contact you to confirm pickup timing and packaging details.
+                            <div
+                                class="p-3 bg-amber-50/70 border border-amber-200 rounded-xl text-[11px] text-slate-700 leading-relaxed">
+                                <strong class="text-slate-900">Request Submission Only:</strong> No online payment is
+                                collected on this form. Our Haridwar Sewa coordinator will contact you to confirm pickup
+                                timing and packaging details.
                             </div>
 
                             <!-- Devotee Guarantee Checkbox -->

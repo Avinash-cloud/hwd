@@ -16,9 +16,9 @@ class MetaUserDataHasherTest extends TestCase
         $this->hasher = new MetaUserDataHasher;
     }
 
-    #[TestWith(['9876543210', '919876543210'])]
-    #[TestWith(['098765-43210', '919876543210'])]
-    #[TestWith(['+91 98765 43210', '919876543210'])]
+    #[TestWith(['7042482555', '917042482555'])]
+    #[TestWith(['098765-43210', '917042482555'])]
+    #[TestWith(['+91 70424 82555', '917042482555'])]
     #[TestWith(['+1 (415) 555-2671', '14155552671'])]
     public function test_it_normalizes_and_hashes_phone_numbers(string $inputPhone, string $expectedDigits): void
     {

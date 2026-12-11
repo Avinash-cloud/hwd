@@ -59,7 +59,7 @@ class OfflineMembershipOnboardingTest extends TestCase
         $response = $this->actingAs($this->admin)->post(route('admin.memberships.offline.store'), [
             'name' => 'Rameshwar Tiwari',
             'email' => 'rameshwar@example.com',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
             'address_line1' => 'House 12, Shivalik Nagar',
             'city' => 'Haridwar',
             'state' => 'Uttarakhand',
@@ -130,8 +130,8 @@ class OfflineMembershipOnboardingTest extends TestCase
 
         $csvContent = implode("\n", [
             'name,email,phone,address_line1,address_line2,city,state,postal_code,starts_at,fee_paid,validity_years,payment_method,payment_id,invoice_number,prepaid_months',
-            'Already Member,already@example.com,9999990001,Addr 1,,Haridwar,Uttarakhand,249401,'.now()->subMonth()->format('Y-m-d').',500,5,cash,RCPT-1,,0',
-            'Prepaid Devotee,prepaid@example.com,9999990002,Plot 88 Kankhal,,Haridwar,Uttarakhand,249408,'.now()->subDay()->format('Y-m-d').',699,5,upi,UTR-888,HB-CSV-002,6',
+            'Already Member,already@example.com,9999990001,Addr 1,,Haridwar,Uttarakhand,249401,' . now()->subMonth()->format('Y-m-d') . ',500,5,cash,RCPT-1,,0',
+            'Prepaid Devotee,prepaid@example.com,9999990002,Plot 88 Kankhal,,Haridwar,Uttarakhand,249408,' . now()->subDay()->format('Y-m-d') . ',699,5,upi,UTR-888,HB-CSV-002,6',
         ]);
 
         $file = UploadedFile::fake()->createWithContent('offline_members.csv', $csvContent);
@@ -203,7 +203,7 @@ class OfflineMembershipOnboardingTest extends TestCase
     {
         Mail::fake();
 
-        $user = User::factory()->create(['email' => 'mandate.member@example.com', 'phone' => '9876543210']);
+        $user = User::factory()->create(['email' => 'mandate.member@example.com', 'phone' => '7042482555']);
         $membership = Membership::create([
             'user_id' => $user->id,
             'status' => 'active',
@@ -232,7 +232,7 @@ class OfflineMembershipOnboardingTest extends TestCase
             'razorpay_subscription_id' => 'sub_mandate_999',
             'razorpay_payment_id' => 'pay_mandate_999',
             'razorpay_signature' => 'sig_mock',
-            'shipping_phone' => '9876543210',
+            'shipping_phone' => '7042482555',
             'shipping_address' => '45 Ganga Vihar',
             'shipping_city' => 'Haridwar',
             'shipping_state' => 'Uttarakhand',

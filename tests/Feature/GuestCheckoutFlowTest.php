@@ -31,7 +31,7 @@ class GuestCheckoutFlowTest extends TestCase
         SiteSetting::set('shipping_charge', '149');
         SiteSetting::set('free_first_bottle_enabled', '1');
         SiteSetting::set('support_phone', '+91 70424 82555');
-        SiteSetting::set('support_email', 'bliss@haridwarbliss.com');
+        SiteSetting::set('support_email', 'sales@haridwarbliss.com');
         SiteSetting::set('ghat_location_default', 'Har Ki Pauri, Haridwar');
 
         $this->category = Category::create([
@@ -71,7 +71,7 @@ class GuestCheckoutFlowTest extends TestCase
             'free_first_bottle_enabled' => '1',
             'guest_checkout_enabled' => '1',
             'support_phone' => '+91 70424 82555',
-            'support_email' => 'bliss@haridwarbliss.com',
+            'support_email' => 'sales@haridwarbliss.com',
             'ghat_location_default' => 'Har Ki Pauri, Haridwar',
         ]);
 
@@ -86,7 +86,7 @@ class GuestCheckoutFlowTest extends TestCase
             'free_first_bottle_enabled' => '1',
             // guest_checkout_enabled omitted (unchecked checkbox)
             'support_phone' => '+91 70424 82555',
-            'support_email' => 'bliss@haridwarbliss.com',
+            'support_email' => 'sales@haridwarbliss.com',
             'ghat_location_default' => 'Har Ki Pauri, Haridwar',
         ]);
 
@@ -171,7 +171,7 @@ class GuestCheckoutFlowTest extends TestCase
         // Guest can view their order confirmation page via recent session
         $showRes = $this->get(route('orders.show', $order->order_number));
         $showRes->assertStatus(200);
-        $showRes->assertSee('Order #'.$order->order_number);
+        $showRes->assertSee('Order #' . $order->order_number);
         $showRes->assertSee('Create an Account to Track Your Sacred Order');
         $showRes->assertSee('meera.guest@example.com');
     }

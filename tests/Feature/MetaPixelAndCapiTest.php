@@ -85,7 +85,7 @@ class MetaPixelAndCapiTest extends TestCase
         $landingResponse->assertSee('"pixelId":"123456789012345"', false);
 
         $fbcCookie = collect($landingResponse->headers->getCookies())
-            ->first(static fn ($cookie): bool => $cookie->getName() === '_fbc');
+            ->first(static fn($cookie): bool => $cookie->getName() === '_fbc');
 
         $this->assertNotNull($fbcCookie);
         $this->assertMatchesRegularExpression('/^fb\.1\.\d+\.IwAR_test_click_123$/', (string) $fbcCookie->getValue());
@@ -99,22 +99,22 @@ class MetaPixelAndCapiTest extends TestCase
             '_fbp' => 'fb.1.1700000000.99887766',
             '_fbc' => (string) $fbcCookie->getValue(),
         ])->post('/checkout', [
-            'recipient_name' => 'Meera Sharma',
-            'phone' => '+91 9811223344',
-            'email' => 'meera.meta@example.com',
-            'address_line1' => '12, Vrindavan Enclave',
-            'city' => 'Mathura',
-            'state' => 'Uttar Pradesh',
-            'postal_code' => '281001',
-            'payment_method' => 'cod',
-            'create_account' => '0',
-        ]);
+                    'recipient_name' => 'Meera Sharma',
+                    'phone' => '+91 9811223344',
+                    'email' => 'meera.meta@example.com',
+                    'address_line1' => '12, Vrindavan Enclave',
+                    'city' => 'Mathura',
+                    'state' => 'Uttar Pradesh',
+                    'postal_code' => '281001',
+                    'payment_method' => 'cod',
+                    'create_account' => '0',
+                ]);
 
         $order = Order::latest('id')->first();
         $this->assertNotNull($order);
         $checkoutResponse->assertRedirect(route('orders.show', $order->order_number));
 
-        $expectedPurchaseEventId = 'purchase_ord_'.$order->order_number;
+        $expectedPurchaseEventId = 'purchase_ord_' . $order->order_number;
         $this->assertSame('fb.1.1700000000.99887766', $order->meta_fbp);
         $this->assertSame((string) $fbcCookie->getValue(), $order->meta_fbc);
         $this->assertSame('meta', $order->utm_source);
@@ -126,12 +126,12 @@ class MetaPixelAndCapiTest extends TestCase
         $confirmRes = $this->get(route('orders.show', $order->order_number));
         $confirmRes->assertOk();
         $confirmRes->assertSee('"event_name":"Purchase"', false);
-        $confirmRes->assertSee('"event_id":"'.$expectedPurchaseEventId.'"', false);
+        $confirmRes->assertSee('"event_id":"' . $expectedPurchaseEventId . '"', false);
 
         // Refreshing confirmation page does NOT re-emit the Purchase browser event
         $refreshRes = $this->get(route('orders.show', $order->order_number));
         $refreshRes->assertOk();
-        $refreshRes->assertDontSee('"event_id":"'.$expectedPurchaseEventId.'"', false);
+        $refreshRes->assertDontSee('"event_id":"' . $expectedPurchaseEventId . '"', false);
 
         Queue::assertPushed(SendMetaConversionEventJob::class, function (SendMetaConversionEventJob $job) use ($expectedPurchaseEventId): bool {
             return ($job->eventPayload['event_name'] ?? null) === 'Purchase'
@@ -149,7 +149,7 @@ class MetaPixelAndCapiTest extends TestCase
         $customer = User::factory()->create([
             'is_admin' => false,
             'email' => 'devotee.shopper@example.com',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
         ]);
         Membership::create([
             'user_id' => $customer->id,
@@ -183,10 +183,10 @@ class MetaPixelAndCapiTest extends TestCase
         $viewRes = $this->actingAs($customer)->get("/products/{$product->slug}?variant={$variant->id}");
         $viewRes->assertOk();
         $viewRes->assertSee('"event_name":"ViewContent"', false);
-        $viewRes->assertSee('HB-VAR-'.$variant->id, false);
+        $viewRes->assertSee('HB-VAR-' . $variant->id, false);
         Queue::assertPushed(SendMetaConversionEventJob::class, function (SendMetaConversionEventJob $job) use ($variant): bool {
             return ($job->eventPayload['event_name'] ?? null) === 'ViewContent'
-                && ($job->eventPayload['custom_data']['content_ids'] ?? null) === ['HB-VAR-'.$variant->id];
+                && ($job->eventPayload['custom_data']['content_ids'] ?? null) === ['HB-VAR-' . $variant->id];
         });
 
         // Ajax AddToCart returns exact shared event_id
@@ -199,7 +199,7 @@ class MetaPixelAndCapiTest extends TestCase
         $cartEventId = $cartRes->json('meta_event.event_id');
         $this->assertNotEmpty($cartEventId);
         $cartRes->assertJsonPath('meta_event.event_name', 'AddToCart');
-        $cartRes->assertJsonPath('meta_event.custom_data.content_ids.0', 'HB-VAR-'.$variant->id);
+        $cartRes->assertJsonPath('meta_event.custom_data.content_ids.0', 'HB-VAR-' . $variant->id);
 
         Queue::assertPushed(SendMetaConversionEventJob::class, function (SendMetaConversionEventJob $job) use ($cartEventId): bool {
             return ($job->eventPayload['event_name'] ?? null) === 'AddToCart'
@@ -254,7 +254,7 @@ class MetaPixelAndCapiTest extends TestCase
             'order_status' => 'delivered',
         ])->assertSessionHas('success');
 
-        $expectedEventId = 'purchase_ord_'.$order->order_number;
+        $expectedEventId = 'purchase_ord_' . $order->order_number;
         Queue::assertPushed(SendMetaConversionEventJob::class, function (SendMetaConversionEventJob $job) use ($expectedEventId): bool {
             return ($job->eventPayload['event_name'] ?? null) === 'Purchase'
                 && ($job->eventPayload['event_id'] ?? null) === $expectedEventId;
@@ -356,10 +356,10 @@ class MetaPixelAndCapiTest extends TestCase
         $lead = WaterCollectionLead::where('email', 'amitabh.water@example.com')->first();
         $this->assertNotNull($lead);
 
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Lead'
-            && ($job->eventPayload['event_id'] ?? null) === 'lead_water_'.$lead->lead_number);
-        Queue::assertNotPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Purchase'
-            && ($job->eventPayload['event_id'] ?? null) === 'purchase_water_'.$lead->lead_number);
+        Queue::assertPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Lead'
+            && ($job->eventPayload['event_id'] ?? null) === 'lead_water_' . $lead->lead_number);
+        Queue::assertNotPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Purchase'
+            && ($job->eventPayload['event_id'] ?? null) === 'purchase_water_' . $lead->lead_number);
 
         // 2. Online Puja Booking (Schedule)
         $this->post(route('online-puja.book'), [
@@ -377,8 +377,8 @@ class MetaPixelAndCapiTest extends TestCase
         ]);
         $pujaInquiry = ContactInquiry::where('email', 'neha.puja@example.com')->first();
         $this->assertNotNull($pujaInquiry);
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Schedule'
-            && ($job->eventPayload['event_id'] ?? null) === 'schedule_puja_'.$pujaInquiry->id);
+        Queue::assertPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Schedule'
+            && ($job->eventPayload['event_id'] ?? null) === 'schedule_puja_' . $pujaInquiry->id);
 
         // 3. Bulk Inquiry (Lead)
         $bulkRes = $this->postJson('/api/bulk-inquiry', [
@@ -395,9 +395,9 @@ class MetaPixelAndCapiTest extends TestCase
         $bulkRes->assertCreated();
         $bulk = BulkOrderInquiry::where('email', 'trust.bulk@example.com')->first();
         $this->assertNotNull($bulk);
-        $bulkRes->assertJsonPath('meta_event.event_id', 'lead_bulk_'.$bulk->id);
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Lead'
-            && ($job->eventPayload['event_id'] ?? null) === 'lead_bulk_'.$bulk->id);
+        $bulkRes->assertJsonPath('meta_event.event_id', 'lead_bulk_' . $bulk->id);
+        Queue::assertPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Lead'
+            && ($job->eventPayload['event_id'] ?? null) === 'lead_bulk_' . $bulk->id);
 
         // 4. Contact Form (Contact)
         $this->post('/contact', [
@@ -408,8 +408,8 @@ class MetaPixelAndCapiTest extends TestCase
             'message' => 'Please share sourcing certificate.',
         ])->assertSessionHas('success');
         $contact = ContactInquiry::where('email', 'karan.contact@example.com')->first();
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Contact'
-            && ($job->eventPayload['event_id'] ?? null) === 'contact_inq_'.$contact->id);
+        Queue::assertPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'Contact'
+            && ($job->eventPayload['event_id'] ?? null) === 'contact_inq_' . $contact->id);
 
         // 5. Registration (CompleteRegistration)
         $this->post('/register', [
@@ -420,8 +420,8 @@ class MetaPixelAndCapiTest extends TestCase
         ]);
         $registeredUser = User::where('email', 'priya.register@example.com')->first();
         $this->assertNotNull($registeredUser);
-        Queue::assertPushed(SendMetaConversionEventJob::class, fn (SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'CompleteRegistration'
-            && ($job->eventPayload['event_id'] ?? null) === 'reg_user_'.$registeredUser->id);
+        Queue::assertPushed(SendMetaConversionEventJob::class, fn(SendMetaConversionEventJob $job): bool => ($job->eventPayload['event_name'] ?? null) === 'CompleteRegistration'
+            && ($job->eventPayload['event_id'] ?? null) === 'reg_user_' . $registeredUser->id);
     }
 
     public function test_recurring_subscription_webhook_respects_recurring_event_mode_policy(): void
@@ -449,7 +449,7 @@ class MetaPixelAndCapiTest extends TestCase
             'razorpay_subscription_id' => 'sub_meta_webhook_1',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Ghat Road',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
@@ -624,7 +624,7 @@ class MetaPixelAndCapiTest extends TestCase
         // Diagnostic CAPI ping succeeds
         $pingRes = $this->actingAs($admin)->post(route('admin.settings.metaTest'));
         $pingRes->assertSessionHas('success');
-        Http::assertSent(fn ($request): bool => str_contains($request->url(), 'https://graph.facebook.com/v22.0/999888777666555/events'));
+        Http::assertSent(fn($request): bool => str_contains($request->url(), 'https://graph.facebook.com/v22.0/999888777666555/events'));
     }
 
     public function test_catalog_xml_feed_renders_active_products_variants_and_invalidates_on_save(): void
@@ -666,9 +666,9 @@ class MetaPixelAndCapiTest extends TestCase
         $feed = $this->get(route('feeds.meta-catalog'));
         $feed->assertOk();
         $feed->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
-        $feed->assertSee('<g:id>HB-PROD-'.$active->id.'</g:id>', false);
-        $feed->assertSee('<g:id>HB-VAR-'.$variant->id.'</g:id>', false);
-        $feed->assertSee('<g:item_group_id>HB-PROD-'.$variantProduct->id.'</g:item_group_id>', false);
+        $feed->assertSee('<g:id>HB-PROD-' . $active->id . '</g:id>', false);
+        $feed->assertSee('<g:id>HB-VAR-' . $variant->id . '</g:id>', false);
+        $feed->assertSee('<g:item_group_id>HB-PROD-' . $variantProduct->id . '</g:item_group_id>', false);
         $feed->assertDontSee('Retired Legacy Item');
 
         // Updating product invalidates feed cache

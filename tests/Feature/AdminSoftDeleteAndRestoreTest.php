@@ -189,7 +189,7 @@ class AdminSoftDeleteAndRestoreTest extends TestCase
             'product_id' => $product->id,
             'product_name' => $product->name,
             'name' => 'Temple Trust',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
             'quantity' => 100,
         ]);
 

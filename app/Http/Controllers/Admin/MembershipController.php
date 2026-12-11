@@ -107,7 +107,7 @@ class MembershipController extends Controller
         $sampleRow = [
             'Rameshwar Tiwari',
             'rameshwar.sample@example.com',
-            '9876543210',
+            '7042482555',
             'House 42, Shivlok Colony',
             'Near Ganga Barrage',
             'Haridwar',
@@ -151,7 +151,7 @@ class MembershipController extends Controller
         }
 
         $headerRow = fgetcsv($handle);
-        if (! is_array($headerRow) || empty($headerRow)) {
+        if (!is_array($headerRow) || empty($headerRow)) {
             fclose($handle);
 
             return back()->with('error', 'CSV file is empty or missing a header row.');
@@ -173,7 +173,7 @@ class MembershipController extends Controller
 
         while (($rawRow = fgetcsv($handle)) !== false) {
             $lineNumber++;
-            if ($rawRow === [null] || count(array_filter($rawRow, fn (?string $v): bool => trim((string) $v) !== '')) === 0) {
+            if ($rawRow === [null] || count(array_filter($rawRow, fn(?string $v): bool => trim((string) $v) !== '')) === 0) {
                 continue;
             }
 
@@ -201,7 +201,7 @@ class MembershipController extends Controller
             ]);
 
             if ($validator->fails()) {
-                $rowErrors[] = "Row {$lineNumber}: ".implode(' ', $validator->errors()->all());
+                $rowErrors[] = "Row {$lineNumber}: " . implode(' ', $validator->errors()->all());
 
                 continue;
             }
@@ -244,7 +244,7 @@ class MembershipController extends Controller
         $redirect = redirect()->route('admin.memberships.index')
             ->with('success', "CSV import completed: {$imported} imported, {$skipped} skipped (already active).");
 
-        if (! empty($rowErrors)) {
+        if (!empty($rowErrors)) {
             $redirect->with('import_errors', $rowErrors);
         }
 
@@ -263,7 +263,7 @@ class MembershipController extends Controller
 
         $memberName = $membership->user?->name ?? 'Member';
 
-        if (! $order) {
+        if (!$order) {
             return back()->with('info', "Monthly dispatch for {$memberName} has already been created for the current billing cycle.");
         }
 

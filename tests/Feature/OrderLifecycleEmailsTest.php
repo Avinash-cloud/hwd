@@ -56,7 +56,7 @@ class OrderLifecycleEmailsTest extends TestCase
         $this->customer = User::factory()->create([
             'name' => 'Devotee Customer',
             'email' => 'devotee@example.com',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
             'is_admin' => false,
             'is_active' => true,
         ]);
@@ -90,7 +90,7 @@ class OrderLifecycleEmailsTest extends TestCase
     private function createOrder(array $overrides = []): Order
     {
         $order = Order::create(array_merge([
-            'order_number' => 'HB-MAIL-'.uniqid(),
+            'order_number' => 'HB-MAIL-' . uniqid(),
             'user_id' => $this->customer->id,
             'batch_id' => $this->batch->id,
             'subtotal' => 299.00,
@@ -99,10 +99,10 @@ class OrderLifecycleEmailsTest extends TestCase
             'payment_method' => 'razorpay',
             'payment_status' => 'paid',
             'order_status' => 'new',
-            'qr_token' => 'QR-MAIL-'.uniqid(),
+            'qr_token' => 'QR-MAIL-' . uniqid(),
             'shipping_address' => [
                 'recipient_name' => 'Devotee Customer',
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'email' => $this->customer->email,
                 'address_line1' => '12 Ganga Path',
                 'city' => 'Haridwar',
@@ -136,7 +136,7 @@ class OrderLifecycleEmailsTest extends TestCase
 
         $response = $this->actingAs($this->customer)->post(route('checkout.store'), [
             'recipient_name' => 'Devotee Customer',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
             'address_line1' => '22 Brahmakund Lane',
             'city' => 'Haridwar',
             'state' => 'Uttarakhand',
@@ -310,7 +310,7 @@ class OrderLifecycleEmailsTest extends TestCase
             ],
         ], ['X-NimbusPost-Signature' => 'test_webhook_secret'])->assertOk();
         Mail::assertSentCount(1);
-        Mail::assertSent(OrderDispatchedMail::class, fn (OrderDispatchedMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
+        Mail::assertSent(OrderDispatchedMail::class, fn(OrderDispatchedMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
 
         Mail::fake();
         $this->postJson(route('webhooks.nimbuspost'), [
@@ -322,7 +322,7 @@ class OrderLifecycleEmailsTest extends TestCase
         ], ['X-NimbusPost-Signature' => 'test_webhook_secret'])->assertOk();
         $this->assertSame('out_for_delivery', $webhookOrder->fresh()->order_status);
         Mail::assertSentCount(1);
-        Mail::assertSent(OrderOutForDeliveryMail::class, fn (OrderOutForDeliveryMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
+        Mail::assertSent(OrderOutForDeliveryMail::class, fn(OrderOutForDeliveryMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
 
         Mail::fake();
         $this->postJson(route('webhooks.nimbuspost'), [
@@ -334,7 +334,7 @@ class OrderLifecycleEmailsTest extends TestCase
         ], ['X-NimbusPost-Signature' => 'test_webhook_secret'])->assertOk();
         $this->assertSame('delivered', $webhookOrder->fresh()->order_status);
         Mail::assertSentCount(1);
-        Mail::assertSent(OrderDeliveredMail::class, fn (OrderDeliveredMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
+        Mail::assertSent(OrderDeliveredMail::class, fn(OrderDeliveredMail $mail): bool => $mail->hasCc('sales@haridwarbliss.com'));
 
         // Soft-deleting and restoring an order must not send status update notifications
         Mail::fake();
@@ -376,7 +376,7 @@ class OrderLifecycleEmailsTest extends TestCase
             $this->assertInstanceOf(Email::class, $original);
 
             $ccAddresses = array_map(
-                static fn ($address): string => strtolower($address->getAddress()),
+                static fn($address): string => strtolower($address->getAddress()),
                 $original->getCc()
             );
 

@@ -97,7 +97,7 @@ class NimbusPostService
                 return $response->json()['data'] ?? [];
             }
         } catch (\Throwable $e) {
-            Log::warning('NimbusPost getWarehouses error: '.$e->getMessage());
+            Log::warning('NimbusPost getWarehouses error: ' . $e->getMessage());
         }
 
         return [];
@@ -118,7 +118,7 @@ class NimbusPostService
         }
 
         if ($this->isMockMode()) {
-            $mockOrderId = 'NPO-MOCK-'.rand(100000, 999999);
+            $mockOrderId = 'NPO-MOCK-' . rand(100000, 999999);
             $order->update([
                 'nimbuspost_order_id' => $mockOrderId,
                 'nimbuspost_status' => 'created',
@@ -138,13 +138,13 @@ class NimbusPostService
         $recipientEmail = $order->customer_email ?: 'devotee@haridwarbliss.com';
 
         // Clean Indian 10-digit mobile number
-        $phoneDigits = preg_replace('/\D/', '', (string) ($order->customer_phone ?? '9876543210'));
+        $phoneDigits = preg_replace('/\D/', '', (string) ($order->customer_phone ?? '7042482555'));
         if (str_starts_with($phoneDigits, '91') && strlen($phoneDigits) === 12) {
             $phoneDigits = substr($phoneDigits, 2);
         }
         $phoneInt = (int) $phoneDigits;
         if ($phoneInt < 1000000000 || $phoneInt > 9999999999) {
-            $phoneInt = 9876543210;
+            $phoneInt = 7042482555;
         }
 
         $pincode = (int) ($shippingAddress['postal_code'] ?? 249401);
@@ -155,7 +155,7 @@ class NimbusPostService
                 'name' => $item->product_name,
                 'qty' => (int) $item->quantity,
                 'price' => (float) $item->unit_price,
-                'sku' => $item->product?->sku ?? ('HB-SKU-'.$item->product_id),
+                'sku' => $item->product?->sku ?? ('HB-SKU-' . $item->product_id),
                 'hsn' => $item->hsn_code ?? '22019010',
                 'tax_rate' => (float) ($item->gst_percentage ?? 18.00),
                 'discount_amount' => 0,
@@ -212,7 +212,7 @@ class NimbusPostService
             $response = $this->client(30)->post("{$this->baseUrl}/v2/orders", $payload);
             $result = $response->json();
 
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 $orderId = $result['data']['order_id'] ?? null;
 
                 $order->update([
@@ -229,7 +229,7 @@ class NimbusPostService
             }
 
             $errorMessage = $result['error']['detail'] ?? ($result['message'] ?? 'Failed to create order on NimbusPost.');
-            Log::error('NimbusPost createOrder error: '.$errorMessage, ['response' => $result]);
+            Log::error('NimbusPost createOrder error: ' . $errorMessage, ['response' => $result]);
 
             return [
                 'success' => false,
@@ -237,7 +237,7 @@ class NimbusPostService
                 'response' => $result,
             ];
         } catch (\Throwable $e) {
-            Log::error('NimbusPost createOrder exception: '.$e->getMessage());
+            Log::error('NimbusPost createOrder exception: ' . $e->getMessage());
 
             return [
                 'success' => false,
@@ -253,10 +253,10 @@ class NimbusPostService
     public function bookShipment(Order $order, ?string $courierId = null): array
     {
         if ($this->isMockMode()) {
-            $mockAwb = 'NP'.date('ymd').rand(100000, 999999);
-            $mockShipmentId = 'NPS-'.rand(100000, 999999);
+            $mockAwb = 'NP' . date('ymd') . rand(100000, 999999);
+            $mockShipmentId = 'NPS-' . rand(100000, 999999);
             $mockCourier = 'Delhivery Surface';
-            $mockLabelUrl = url('/admin/orders/'.$order->id.'/packing-slip');
+            $mockLabelUrl = url('/admin/orders/' . $order->id . '/packing-slip');
 
             $order->update([
                 'awb_number' => $mockAwb,
@@ -280,7 +280,7 @@ class NimbusPostService
 
         if (empty($order->nimbuspost_order_id)) {
             $createResult = $this->createOrder($order);
-            if (! $createResult['success']) {
+            if (!$createResult['success']) {
                 return $createResult;
             }
         }
@@ -297,7 +297,7 @@ class NimbusPostService
             $response = $this->client(30)->post("{$this->baseUrl}/v2/shipments/book", $payload);
             $result = $response->json();
 
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 $booking = $result['data'] ?? [];
                 $awb = $booking['awb'] ?? null;
                 $courierName = $booking['courier_name'] ?? 'NimbusPost Express';
@@ -354,7 +354,7 @@ class NimbusPostService
                 ];
             }
 
-            Log::error('NimbusPost bookShipment error: '.$detail, ['response' => $result]);
+            Log::error('NimbusPost bookShipment error: ' . $detail, ['response' => $result]);
 
             return [
                 'success' => false,
@@ -362,7 +362,7 @@ class NimbusPostService
                 'response' => $result,
             ];
         } catch (\Throwable $e) {
-            Log::error('NimbusPost bookShipment exception: '.$e->getMessage());
+            Log::error('NimbusPost bookShipment exception: ' . $e->getMessage());
 
             return [
                 'success' => false,
@@ -391,11 +391,11 @@ class NimbusPostService
         }
 
         if ($this->isMockMode()) {
-            $mockAwb = 'NP'.date('ymd').rand(100000, 999999);
-            $mockShipmentId = 'NPS-'.rand(100000, 999999);
-            $mockOrderId = 'NPO-'.rand(100000, 999999);
+            $mockAwb = 'NP' . date('ymd') . rand(100000, 999999);
+            $mockShipmentId = 'NPS-' . rand(100000, 999999);
+            $mockOrderId = 'NPO-' . rand(100000, 999999);
             $mockCourier = 'Delhivery Surface';
-            $mockLabelUrl = url('/admin/orders/'.$order->id.'/packing-slip');
+            $mockLabelUrl = url('/admin/orders/' . $order->id . '/packing-slip');
 
             $order->update([
                 'nimbuspost_order_id' => $mockOrderId,
@@ -431,7 +431,7 @@ class NimbusPostService
         // Step 1: Ensure order exists on NimbusPost
         if (empty($order->nimbuspost_order_id)) {
             $orderRes = $this->createOrder($order, $customParams);
-            if (! $orderRes['success']) {
+            if (!$orderRes['success']) {
                 return $orderRes;
             }
         }
@@ -445,7 +445,7 @@ class NimbusPostService
 
         // If courier booking couldn't complete due to insufficient wallet balance,
         // the order has been created in NimbusPost dashboard under "New" tab.
-        if (! empty($bookRes['insufficient_balance'])) {
+        if (!empty($bookRes['insufficient_balance'])) {
             return [
                 'success' => true,
                 'pending_booking' => true,
@@ -519,7 +519,7 @@ class NimbusPostService
 
             $result = $response->json();
 
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 if ($order) {
                     $history = $order->tracking_history ?? [];
                     $history[] = [
@@ -544,14 +544,14 @@ class NimbusPostService
             }
 
             $errorMessage = $result['error']['detail'] ?? ($result['message'] ?? 'Unable to cancel shipment on NimbusPost.');
-            Log::warning('NimbusPost cancelShipment error: '.$errorMessage, ['response' => $result]);
+            Log::warning('NimbusPost cancelShipment error: ' . $errorMessage, ['response' => $result]);
 
             return [
                 'success' => false,
                 'error' => $errorMessage,
             ];
         } catch (\Throwable $e) {
-            Log::error('NimbusPost cancelShipment exception: '.$e->getMessage());
+            Log::error('NimbusPost cancelShipment exception: ' . $e->getMessage());
 
             return [
                 'success' => false,
@@ -599,7 +599,7 @@ class NimbusPostService
             $response = $this->client(20)->get("{$this->baseUrl}/v2/tracking/{$awb}");
             $result = $response->json();
 
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 $data = $result['data'] ?? [];
 
                 return [
@@ -618,7 +618,7 @@ class NimbusPostService
                 'error' => $result['error']['detail'] ?? ($result['message'] ?? 'Unable to retrieve tracking info.'),
             ];
         } catch (\Throwable $e) {
-            Log::error('NimbusPost trackShipment exception: '.$e->getMessage());
+            Log::error('NimbusPost trackShipment exception: ' . $e->getMessage());
 
             return [
                 'success' => false,
@@ -635,7 +635,7 @@ class NimbusPostService
         $ids = is_array($orderIds) ? $orderIds : [$orderIds];
 
         if ($this->isMockMode()) {
-            return url('/admin/orders/label/'.($ids[0] ?? 'mock'));
+            return url('/admin/orders/label/' . ($ids[0] ?? 'mock'));
         }
 
         try {
@@ -644,11 +644,11 @@ class NimbusPostService
             ]);
             $result = $response->json();
 
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 return $result['data']['url'] ?? null;
             }
         } catch (\Throwable $e) {
-            Log::error('NimbusPost getShippingLabel exception: '.$e->getMessage());
+            Log::error('NimbusPost getShippingLabel exception: ' . $e->getMessage());
         }
 
         return null;
@@ -662,7 +662,7 @@ class NimbusPostService
         if ($this->isMockMode()) {
             return [
                 'success' => true,
-                'manifest_url' => url('/admin/orders/manifest/mock_'.time()),
+                'manifest_url' => url('/admin/orders/manifest/mock_' . time()),
                 'awb_count' => count($awbs),
             ];
         }
@@ -673,7 +673,7 @@ class NimbusPostService
             ]);
 
             $result = $response->json();
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 return [
                     'success' => true,
                     'manifest_url' => $result['data']['url'] ?? ($result['data']['manifest_url'] ?? null),
@@ -720,7 +720,7 @@ class NimbusPostService
             ]);
 
             $result = $response->json();
-            if ($response->successful() && ! empty($result['success'])) {
+            if ($response->successful() && !empty($result['success'])) {
                 return [
                     'success' => true,
                     'couriers' => $result['data']['available'] ?? [],
@@ -790,7 +790,7 @@ class NimbusPostService
         }
 
         if (
-            (str_contains($normalizedStatus, 'delivered') && ! str_contains($normalizedStatus, 'rto')) ||
+            (str_contains($normalizedStatus, 'delivered') && !str_contains($normalizedStatus, 'rto')) ||
             in_array($normalizedCode, ['DEL', 'DELIVERED'], true)
         ) {
             return $order->order_status !== 'delivered' ? 'delivered' : null;
@@ -801,7 +801,7 @@ class NimbusPostService
             str_contains($normalizedStatus, 'out_for_delivery') ||
             in_array($normalizedCode, ['OFD', 'OUT_FOR_DELIVERY'], true)
         ) {
-            return ! in_array($order->order_status, ['out_for_delivery', 'delivered', 'cancelled'], true)
+            return !in_array($order->order_status, ['out_for_delivery', 'delivered', 'cancelled'], true)
                 ? 'out_for_delivery'
                 : null;
         }
@@ -813,7 +813,7 @@ class NimbusPostService
             str_contains($normalizedStatus, 'shipped') ||
             in_array($normalizedCode, ['IT', 'PICKED_UP', 'IN_TRANSIT', 'DISPATCHED'], true)
         ) {
-            return ! in_array($order->order_status, ['dispatched', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'], true)
+            return !in_array($order->order_status, ['dispatched', 'in_transit', 'out_for_delivery', 'delivered', 'cancelled'], true)
                 ? 'dispatched'
                 : null;
         }
@@ -838,7 +838,7 @@ class NimbusPostService
         $targetStatus = $this->resolveOrderStatusFromTracking($order, $currentStatus, $statusCode);
 
         if ($targetStatus === null) {
-            if (! empty($attributes)) {
+            if (!empty($attributes)) {
                 $order->update($attributes);
             }
 
@@ -846,7 +846,7 @@ class NimbusPostService
         }
 
         // Persist tracking checkpoints/AWB first so InventoryService does not save partial order_status changes
-        if (! empty($attributes)) {
+        if (!empty($attributes)) {
             $order->update($attributes);
         }
 
@@ -854,13 +854,13 @@ class NimbusPostService
 
         $statusUpdates = ['order_status' => $targetStatus];
 
-        if (in_array($targetStatus, ['dispatched', 'in_transit', 'out_for_delivery'], true) && ! $order->dispatched_at) {
+        if (in_array($targetStatus, ['dispatched', 'in_transit', 'out_for_delivery'], true) && !$order->dispatched_at) {
             $statusUpdates['dispatched_at'] = now();
-        } elseif ($targetStatus === 'delivered' && ! $order->delivered_at) {
+        } elseif ($targetStatus === 'delivered' && !$order->delivered_at) {
             $statusUpdates['delivered_at'] = now();
         } elseif ($targetStatus === 'cancelled') {
             $statusUpdates['cancelled_at'] = $order->cancelled_at ?? now();
-            $statusUpdates['cancellation_reason'] = 'Cancelled via courier status update: '.($remarks ?: ($currentStatus ?: 'Courier cancelled'));
+            $statusUpdates['cancellation_reason'] = 'Cancelled via courier status update: ' . ($remarks ?: ($currentStatus ?: 'Courier cancelled'));
         }
 
         $order->update($statusUpdates);

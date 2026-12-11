@@ -85,7 +85,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
         $response->assertSee('"tagId":"GTM-MV7NX352"', false);
 
         $gclidCookie = collect($response->headers->getCookies())
-            ->first(static fn ($cookie): bool => $cookie->getName() === 'hb_gclid');
+            ->first(static fn($cookie): bool => $cookie->getName() === 'hb_gclid');
 
         $this->assertNotNull($gclidCookie);
         $this->assertSame('EAIaIQobChMI_test_click_123', (string) $gclidCookie->getValue());
@@ -124,7 +124,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
         $catalogRes = $this->get(route('products.index'));
         $catalogRes->assertOk();
         $catalogRes->assertSee('"event_name":"view_item_list"', false);
-        $catalogRes->assertSee('HB-PROD-'.$product->id, false);
+        $catalogRes->assertSee('HB-PROD-' . $product->id, false);
 
         // 2. Search -> search
         $searchRes = $this->get(route('products.index', ['search' => 'Gangajal']));
@@ -147,7 +147,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
             ->assertJsonPath('google_event.event_name', 'add_to_cart')
             ->assertJsonPath('google_event.ads_key', 'add_to_cart')
             ->assertJsonPath('google_event.params.currency', 'INR')
-            ->assertJsonPath('google_event.params.items.0.item_id', 'HB-PROD-'.$product->id)
+            ->assertJsonPath('google_event.params.items.0.item_id', 'HB-PROD-' . $product->id)
             ->assertJsonPath('google_event.params.items.0.quantity', 2);
 
         // 5. Cart page -> view_cart
@@ -182,14 +182,14 @@ class GoogleAnalyticsAndAdsTest extends TestCase
         $confirmRes->assertOk();
         $confirmRes->assertSee('"event_name":"add_payment_info"', false);
         $confirmRes->assertSee('"event_name":"purchase"', false);
-        $confirmRes->assertSee('"transaction_id":"'.$order->order_number.'"', false);
+        $confirmRes->assertSee('"transaction_id":"' . $order->order_number . '"', false);
         $confirmRes->assertSee(hash('sha256', 'aarav.sharma@example.com'), false);
         $confirmRes->assertSee(hash('sha256', '+919811223344'), false);
 
         // Refreshing confirmation page does not re-emit flashed purchase
         $refreshRes = $this->get(route('orders.show', $order->order_number));
         $refreshRes->assertOk();
-        $refreshRes->assertDontSee('"transaction_id":"'.$order->order_number.'"', false);
+        $refreshRes->assertDontSee('"transaction_id":"' . $order->order_number . '"', false);
     }
 
     public function test_lead_signup_puja_water_and_membership_events_are_dispatched(): void
@@ -213,7 +213,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
         // Bulk Inquiry AJAX -> generate_lead
         $bulkRes = $this->postJson(route('bulk-inquiry.store'), [
             'name' => 'Temple Trust',
-            'phone' => '9876543210',
+            'phone' => '7042482555',
             'email' => 'trust@example.com',
             'product_id' => $product->id,
             'quantity' => 50,
@@ -351,7 +351,7 @@ class GoogleAnalyticsAndAdsTest extends TestCase
             'order_status' => 'new',
             'shipping_address' => [
                 'recipient_name' => 'Devotee Test',
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'email' => 'devotee@example.com',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',

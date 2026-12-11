@@ -80,7 +80,7 @@ class NimbusPostAndEmailIntegrationTest extends TestCase
     protected function createTestOrder(array $attributes = []): Order
     {
         $order = Order::create(array_merge([
-            'order_number' => 'HB-ORD-TEST-'.uniqid(),
+            'order_number' => 'HB-ORD-TEST-' . uniqid(),
             'user_id' => $this->user->id,
             'batch_id' => $this->batch->id,
             'subtotal' => 299.00,
@@ -97,10 +97,10 @@ class NimbusPostAndEmailIntegrationTest extends TestCase
             'payment_id' => 'pay_test_12345',
             'order_status' => 'new',
             'inventory_deducted' => false,
-            'qr_token' => 'HB-QR-TEST-'.uniqid(),
+            'qr_token' => 'HB-QR-TEST-' . uniqid(),
             'shipping_address' => [
                 'recipient_name' => 'Sacred Devotee',
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'email' => 'devotee@haridwarbliss.test',
                 'address_line1' => 'Ganga Vihar Phase 1',
                 'city' => 'New Delhi',

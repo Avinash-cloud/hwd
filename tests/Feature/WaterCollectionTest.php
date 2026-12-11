@@ -56,7 +56,7 @@ class WaterCollectionTest extends TestCase
 
         $postData = [
             'name' => 'Rajesh Kumar Sharma',
-            'mobile' => '+91 9876543210',
+            'mobile' => '+91 7042482555',
             'email' => 'rajesh.sharma@example.com',
             'delivery_address' => 'Flat 402, Shiv Ganga Apartments, Sector 62',
             'delivery_city' => 'Noida',
@@ -72,7 +72,7 @@ class WaterCollectionTest extends TestCase
 
         $response = $this->post(route('water-collection.store'), $postData);
 
-        $lead = WaterCollectionLead::where('mobile', '+91 9876543210')->first();
+        $lead = WaterCollectionLead::where('mobile', '+91 7042482555')->first();
         $this->assertNotNull($lead);
         $this->assertEquals('Rajesh Kumar Sharma', $lead->name);
         $this->assertEquals('Hotel Ganga Kinare, Haridwar', $lead->hotel_or_dharamshala);

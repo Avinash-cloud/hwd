@@ -73,7 +73,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
 
     public function test_devotee_can_create_razorpay_subscription_order(): void
     {
-        $user = User::factory()->create(['phone' => '9876543210']);
+        $user = User::factory()->create(['phone' => '7042482555']);
 
         $response = $this->actingAs($user)->postJson(route('membership.razorpay.order'));
 
@@ -90,12 +90,12 @@ class MembershipSubscriptionRecurringTest extends TestCase
 
     public function test_devotee_can_subscribe_with_doorstep_address_creating_membership_and_first_month_order(): void
     {
-        $user = User::factory()->create(['phone' => '9876543210']);
+        $user = User::factory()->create(['phone' => '7042482555']);
 
         $response = $this->actingAs($user)->post(route('membership.subscribe'), [
             'terms_accepted' => '1',
             'payment_method' => 'mock',
-            'shipping_phone' => '9876543210',
+            'shipping_phone' => '7042482555',
             'shipping_address' => 'House 108, Sacred Vihar, Kankhal',
             'shipping_city' => 'Haridwar',
             'shipping_state' => 'Uttarakhand',
@@ -152,14 +152,14 @@ class MembershipSubscriptionRecurringTest extends TestCase
             $mock->shouldReceive('isDummy')->andReturn(false);
         });
 
-        $user = User::factory()->create(['phone' => '9876543210']);
+        $user = User::factory()->create(['phone' => '7042482555']);
 
         $response = $this->actingAs($user)
             ->from(route('membership.join'))
             ->post(route('membership.subscribe'), [
                 'terms_accepted' => '1',
                 'payment_method' => 'mock',
-                'shipping_phone' => '9876543210',
+                'shipping_phone' => '7042482555',
                 'shipping_address' => 'House 108, Sacred Vihar, Kankhal',
                 'shipping_city' => 'Haridwar',
                 'shipping_state' => 'Uttarakhand',
@@ -197,7 +197,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'razorpay_subscription_id' => 'sub_webhook_monthly_123',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Flat 402, Ganga Residency',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
@@ -289,7 +289,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'razorpay_subscription_id' => 'sub_renewal_check_456',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Ganga Kripa Kutir',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
@@ -362,7 +362,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'razorpay_subscription_id' => 'sub_dash_789',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Ganga Kripa Kutir',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
@@ -404,7 +404,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'razorpay_subscription_id' => 'sub_cmd_test_123',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Ganga Kripa Kutir',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
@@ -448,7 +448,7 @@ class MembershipSubscriptionRecurringTest extends TestCase
             'razorpay_subscription_id' => 'sub_dedup_test_999',
             'shipping_address' => [
                 'recipient_name' => $user->name,
-                'phone' => '9876543210',
+                'phone' => '7042482555',
                 'address_line1' => 'Ganga Kripa Kutir',
                 'city' => 'Haridwar',
                 'state' => 'Uttarakhand',
