@@ -259,6 +259,8 @@
                         </a>
                     </div>
                 </div>
+                <a href="https://www.rapiddigitalgrowth.com/" target="_blank" rel="noopener noreferrer"
+                    class="text-amber-300 hover:text-white transition hover:scale-110 text-xs font-mono">Website by Rapid Digital Growth</a>
             </div>
         </div>
     </footer>
